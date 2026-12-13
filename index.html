@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>QuantPulse PRO — MTF Predictive Entry & Derivatives Visual Screener</title>
+  <title>QuantPulse PRO — Golden Wave Pullback & Derivatives Screener</title>
   
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -53,19 +53,19 @@
       
       <!-- Brand & Status -->
       <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-emerald-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-amber-400 via-emerald-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-emerald-500/20">
           <svg class="w-5 h-5 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
           </svg>
         </div>
         <div>
           <div class="flex items-center gap-2">
-            <h1 class="font-bold text-base sm:text-lg tracking-tight text-white">QuantPulse <span class="text-emerald-400">SMC PRO</span></h1>
+            <h1 class="font-bold text-base sm:text-lg tracking-tight text-white">QuantPulse <span class="text-amber-400">GOLDEN WAVE PRO</span></h1>
             <span id="connectionBadge" class="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-              MTF + OI LIVE ENGINE
+              MTF + GOLDEN WAVE LIVE
             </span>
           </div>
-          <p class="text-[11px] text-slate-400 hidden sm:block">Multi-Timeframe Reversal Guard • Open Interest Quadrant • Anti-Chasing Limit Zones</p>
+          <p class="text-[11px] text-slate-400 hidden sm:block">Fibonacci Golden Wave (20, 0.5, 0.618) • Range Filter B&S (23, 2.5) • Derivatives OI Screener</p>
         </div>
       </div>
 
@@ -79,7 +79,7 @@
         </div>
 
         <form id="customSymbolForm" class="flex items-center bg-slate-950/90 rounded-lg border border-slate-800 px-2 py-1">
-          <input id="customSymbolInput" list="futuresSymbolList" type="text" placeholder="Cari Pair (mis: SHELLUSDT)" class="w-36 sm:w-44 bg-transparent text-xs font-mono text-white placeholder-slate-500 focus:outline-none uppercase" />
+          <input id="customSymbolInput" list="futuresSymbolList" type="text" placeholder="Cari Pair (mis: RIVERUSDT)" class="w-36 sm:w-44 bg-transparent text-xs font-mono text-white placeholder-slate-500 focus:outline-none uppercase" />
           <datalist id="futuresSymbolList"></datalist>
           <button type="submit" class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 hover:bg-emerald-500 hover:text-slate-950 text-cyan-400 font-semibold transition-all">GO</button>
         </form>
@@ -94,7 +94,7 @@
         <div class="flex items-center gap-1.5">
           <button id="autoRefreshBtn" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-mono font-medium bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
             <span id="autoRefreshDot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-            <strong id="countdownText">12s</strong>
+            <strong id="countdownText">10s</strong>
           </button>
 
           <button id="manualRefreshBtn" title="Refresh Sekarang" class="p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:text-white">
@@ -139,16 +139,16 @@
       <!-- LEFT COLUMN (8 Cols) -->
       <div class="lg:col-span-8 flex flex-col gap-4">
         
-        <!-- INTERACTIVE SMC ORDER BLOCK & FUTURE WAVE CHART -->
+        <!-- INTERACTIVE GOLDEN WAVE + RANGE FILTER + SMC CHART -->
         <section class="glass-panel rounded-xl overflow-hidden flex flex-col">
           <div class="px-4 py-2.5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-950/80">
-            <div class="flex items-center gap-2.5">
+            <div class="flex items-center gap-2">
               <span id="chartTitleSymbol" class="font-mono font-bold text-sm text-white">XAUUSD</span>
               <span id="chartTitleTf" class="font-mono text-xs px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">15m</span>
               
               <div class="flex items-center bg-slate-900 p-0.5 rounded-lg border border-slate-800 ml-1">
                 <button id="tabSmcBtn" class="px-2.5 py-1 rounded-md text-[11px] font-mono font-semibold bg-amber-400 text-slate-950 transition-all">
-                  SMC Predictive
+                  Golden Wave + RF
                 </button>
                 <button id="tabTvBtn" class="px-2.5 py-1 rounded-md text-[11px] font-mono font-semibold text-slate-400 hover:text-white transition-all">
                   TradingView
@@ -156,55 +156,53 @@
               </div>
             </div>
 
-            <div class="flex items-center gap-3 text-xs font-mono">
-              <span class="hidden md:inline-flex items-center gap-1.5 text-[11px] text-amber-300">
-                <span class="w-3 h-0.5 bg-amber-400 inline-block"></span> Future Wave
-              </span>
-              <span class="hidden md:inline-flex items-center gap-1.5 text-[11px] text-cyan-400">
-                <span class="w-3 h-0.5 bg-cyan-400 inline-block"></span> Entry Zone
-              </span>
-              <span class="hidden md:inline-flex items-center gap-1.5 text-[11px] text-rose-400">
-                <span class="w-2.5 h-2.5 bg-rose-500/30 border border-rose-500 inline-block"></span> Supply
-              </span>
-              <span class="hidden md:inline-flex items-center gap-1.5 text-[11px] text-emerald-400">
-                <span class="w-2.5 h-2.5 bg-emerald-500/30 border border-emerald-500 inline-block"></span> Demand
+            <!-- Layer Toggles & Legend -->
+            <div class="flex flex-wrap items-center gap-2 text-xs font-mono">
+              <button id="toggleGoldenWaveBtn" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/40 font-semibold">
+                <span class="w-2.5 h-2.5 bg-amber-400/50 border border-amber-400 inline-block"></span> Golden Wave (0.5–0.618)
+              </button>
+              <button id="toggleRfSignalsBtn" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-semibold">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span> RF B&S (23, 2.5)
+              </button>
+              <span class="hidden xl:inline-flex items-center gap-1 text-[11px] text-cyan-400">
+                <span class="w-3 h-0.5 bg-cyan-400 inline-block"></span> Entry
               </span>
               <span class="text-slate-400">Live: <strong id="headerClosePrice" class="text-white">--</strong></span>
             </div>
           </div>
 
-          <div class="relative w-full h-[430px] sm:h-[490px] bg-[#070a10] select-none">
+          <div class="relative w-full h-[450px] sm:h-[515px] bg-[#070a10] select-none">
             <div id="smcChartWrapper" class="w-full h-full relative">
               <canvas id="smcCanvas" class="w-full h-full block cursor-crosshair"></canvas>
               
-              <!-- Hover OHLC Tooltip -->
-              <div id="candleHoverInfo" class="absolute top-2.5 left-3 pointer-events-none font-mono text-[11px] bg-slate-950/85 border border-slate-800/80 px-2.5 py-1 rounded flex flex-wrap gap-3 text-slate-300">
+              <!-- Hover OHLC + Golden Wave Tooltip -->
+              <div id="candleHoverInfo" class="absolute top-2.5 left-3 pointer-events-none font-mono text-[11px] bg-slate-950/90 border border-slate-800/90 px-2.5 py-1 rounded flex flex-wrap gap-2.5 text-slate-300">
                 <span>O: <strong id="hovO" class="text-white">--</strong></span>
                 <span>H: <strong id="hovH" class="text-emerald-400">--</strong></span>
                 <span>L: <strong id="hovL" class="text-rose-400">--</strong></span>
                 <span>C: <strong id="hovC" class="text-white">--</strong></span>
-                <span class="text-cyan-400">EMA20: <strong id="hovE20">--</strong></span>
-                <span class="text-amber-400">EMA50: <strong id="hovE50">--</strong></span>
+                <span class="text-amber-300">GW(0.5–0.618): <strong id="hovGw">--</strong></span>
+                <span class="text-cyan-400">RF(23,2.5): <strong id="hovRf">--</strong></span>
               </div>
 
               <!-- Mini HUD Status Box -->
-              <div class="absolute bottom-7 right-[76px] pointer-events-none bg-[#120b24]/95 border border-purple-500/50 rounded-md overflow-hidden shadow-xl font-mono text-[10px] min-w-[205px]">
-                <div class="bg-gradient-to-r from-purple-700 to-indigo-700 px-2.5 py-1 text-white font-bold tracking-wider flex items-center justify-between gap-2">
-                  <span>💎 QUANTPULSE MTF + OI</span>
+              <div class="absolute bottom-7 right-[82px] pointer-events-none bg-[#120b24]/95 border border-purple-500/50 rounded-md overflow-hidden shadow-xl font-mono text-[10px] min-w-[215px]">
+                <div class="bg-gradient-to-r from-amber-600 to-purple-700 px-2.5 py-1 text-white font-bold tracking-wider flex items-center justify-between gap-2">
+                  <span>🌊 GOLDEN WAVE + RF HUD</span>
                   <span id="hudTfBadge">15m</span>
                 </div>
                 <div class="divide-y divide-purple-900/60">
                   <div class="px-2.5 py-1 flex justify-between items-center gap-3 bg-slate-950/85">
+                    <span class="text-slate-400">Golden Wave Trend</span>
+                    <span id="hudGwTrend" class="font-bold text-amber-300">--</span>
+                  </div>
+                  <div class="px-2.5 py-1 flex justify-between items-center gap-3 bg-slate-950/85">
+                    <span class="text-slate-400">RF B&S Terakhir</span>
+                    <span id="hudRfLast" class="font-bold text-emerald-400">--</span>
+                  </div>
+                  <div class="px-2.5 py-1 flex justify-between items-center gap-3 bg-slate-950/85">
                     <span class="text-slate-400">Derivatives Flow</span>
                     <span id="hudOiQuadrant" class="font-bold text-cyan-300">--</span>
-                  </div>
-                  <div class="px-2.5 py-1 flex justify-between items-center gap-3 bg-slate-950/85">
-                    <span class="text-slate-400">Naik / Turun</span>
-                    <span id="hudProbSplit" class="font-bold text-amber-300">--% / --%</span>
-                  </div>
-                  <div class="px-2.5 py-1 flex justify-between items-center gap-3 bg-slate-950/85">
-                    <span class="text-slate-400">Taker Buy Delta</span>
-                    <span id="hudTakerDelta" class="font-bold text-emerald-400">--</span>
                   </div>
                 </div>
               </div>
@@ -216,25 +214,23 @@
           </div>
         </section>
 
-        <!-- 4 CORE METRICS -->
+        <!-- 4 CORE METRICS (INCLUDING GOLDEN WAVE & RANGE FILTER) -->
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div class="glass-panel rounded-xl p-3.5">
-            <span class="text-[11px] font-semibold text-slate-400 block mb-1">EMA Live Alignment</span>
+          <div class="glass-panel rounded-xl p-3.5 border-amber-500/30">
+            <span class="text-[11px] font-semibold text-amber-300 block mb-1">Fibonacci Golden Wave</span>
             <div class="font-mono text-xs space-y-0.5">
-              <div class="flex justify-between"><span class="text-slate-500">E20:</span> <span id="valEma20" class="text-cyan-300">--</span></div>
-              <div class="flex justify-between"><span class="text-slate-500">E50:</span> <span id="valEma50" class="text-amber-300">--</span></div>
-              <div class="flex justify-between"><span class="text-slate-500">E200:</span> <span id="valEma200" class="text-purple-300">--</span></div>
+              <div class="flex justify-between"><span class="text-slate-500">Fib 0.50:</span> <span id="valGwUpper" class="text-amber-300 font-bold">--</span></div>
+              <div class="flex justify-between"><span class="text-slate-500">Fib 0.618:</span> <span id="valGwLower" class="text-amber-200 font-bold">--</span></div>
+              <div class="flex justify-between"><span class="text-slate-500">Status:</span> <span id="valGwPos" class="text-cyan-300 font-semibold">--</span></div>
             </div>
           </div>
 
-          <div class="glass-panel rounded-xl p-3.5">
-            <span class="text-[11px] font-semibold text-slate-400 block mb-1">RSI (14) & Taker Flow</span>
-            <div class="flex items-baseline justify-between mt-1">
-              <span id="valRsi" class="text-xl font-mono font-bold text-white">--</span>
-              <span class="text-xs font-mono text-cyan-400">BuyVol <strong id="valTakerPct">--%</strong></span>
-            </div>
-            <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mt-2">
-              <div id="rsiProgressBar" class="h-full bg-cyan-400 transition-all" style="width: 50%"></div>
+          <div class="glass-panel rounded-xl p-3.5 border-emerald-500/30">
+            <span class="text-[11px] font-semibold text-emerald-300 block mb-1">RF - B&S Signals (23, 2.5)</span>
+            <div class="font-mono text-xs space-y-0.5">
+              <div class="flex justify-between"><span class="text-slate-500">Filter Line:</span> <span id="valRfLine" class="text-white font-bold">--</span></div>
+              <div class="flex justify-between"><span class="text-slate-500">Sinyal Aktif:</span> <span id="valRfSignal" class="font-extrabold">--</span></div>
+              <div class="flex justify-between"><span class="text-slate-500">Jarak Candle:</span> <span id="valRfBarsAgo" class="text-slate-300">--</span></div>
             </div>
           </div>
 
@@ -243,29 +239,29 @@
             <div class="font-mono text-xs space-y-0.5">
               <div class="flex justify-between"><span class="text-slate-500">Price Δ:</span> <span id="valPriceDelta" class="font-bold text-slate-200">--</span></div>
               <div class="flex justify-between"><span class="text-slate-500">OI Δ:</span> <span id="valOiDelta" class="font-bold text-slate-200">--</span></div>
-              <div class="flex justify-between"><span class="text-slate-500">RVOL:</span> <span id="valRvol" class="text-cyan-300">--</span></div>
+              <div class="flex justify-between"><span class="text-slate-500">BuyVol:</span> <span id="valTakerPct" class="text-cyan-300 font-bold">--%</span></div>
             </div>
           </div>
 
           <div class="glass-panel rounded-xl p-3.5">
-            <span class="text-[11px] font-semibold text-slate-400 block mb-1">ATR & Bollinger</span>
+            <span class="text-[11px] font-semibold text-slate-400 block mb-1">RSI (14) & ATR Volatilitas</span>
             <div class="font-mono text-xs space-y-0.5">
-              <div class="flex justify-between"><span class="text-slate-500">ATR:</span> <span id="valAtr" class="font-bold text-white">--</span></div>
-              <div class="flex justify-between"><span class="text-slate-500">BB Up:</span> <span id="valBbUpper" class="text-slate-300">--</span></div>
-              <div class="flex justify-between"><span class="text-slate-500">BB Lo:</span> <span id="valBbLower" class="text-slate-300">--</span></div>
+              <div class="flex justify-between"><span class="text-slate-500">RSI (14):</span> <span id="valRsi" class="font-bold text-white">--</span></div>
+              <div class="flex justify-between"><span class="text-slate-500">ATR (14):</span> <span id="valAtr" class="text-slate-300">--</span></div>
+              <div class="flex justify-between"><span class="text-slate-500">EMA 200:</span> <span id="valEma200" class="text-purple-300">--</span></div>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- RIGHT COLUMN (4 Cols): MTF PREDICTIVE ENTRY & RISK GUARD -->
+      <!-- RIGHT COLUMN (4 Cols): PULLBACK REMINDER & MTF ENTRY GUARD -->
       <div class="lg:col-span-4 flex flex-col gap-4">
         <section class="glass-panel rounded-xl p-4 sm:p-5 flex flex-col justify-between h-full">
           <div>
             <!-- Header -->
             <div class="flex items-center justify-between pb-3 border-b border-slate-800">
               <div>
-                <h2 class="text-sm font-bold uppercase tracking-wider text-white">MTF Entry & Reversal Guard</h2>
+                <h2 class="text-sm font-bold uppercase tracking-wider text-white">Pullback Reminder & Entry</h2>
                 <p class="text-[11px] text-slate-400 font-mono mt-0.5" id="candleTimestampLabel">Update UTC: --</p>
               </div>
               <button id="copySignalBtn" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200">
@@ -273,8 +269,18 @@
               </button>
             </div>
 
+            <!-- PULLBACK REMINDER CARD (PENGINGAT POSISI SAAT KOREKSI) -->
+            <div id="pullbackReminderBox" class="mt-3 p-3 rounded-xl border bg-amber-500/10 border-amber-500/40">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-[10px] font-mono uppercase tracking-wider font-bold text-amber-300">🔔 PENGINGAT PULLBACK (GOLDEN WAVE + RF)</span>
+                <span id="pbZoneBadge" class="text-[10px] font-mono px-2 py-0.5 rounded font-bold bg-amber-500/20 text-amber-200">--</span>
+              </div>
+              <p id="pbReminderHeadline" class="text-xs font-mono font-bold text-white mt-0.5">Menganalisis posisi terhadap Golden Wave...</p>
+              <p id="pbReminderDetail" class="text-[11px] text-slate-300 mt-1 leading-relaxed">--</p>
+            </div>
+
             <!-- MULTI-TIMEFRAME RADAR (5m | 15m | 1H) -->
-            <div class="mt-3 grid grid-cols-3 gap-1.5 font-mono text-center">
+            <div class="mt-2.5 grid grid-cols-3 gap-1.5 font-mono text-center">
               <div class="p-2 rounded-lg bg-slate-950/90 border border-slate-800">
                 <span class="text-[10px] text-slate-400 block">5m Trigger</span>
                 <strong id="mtf5mBias" class="text-xs text-slate-200">--</strong>
@@ -290,21 +296,20 @@
             </div>
 
             <!-- PROBABILITY & DERIVATIVES QUADRANT BAR -->
-            <div class="mt-3 p-3 rounded-xl bg-slate-950/90 border border-slate-800">
+            <div class="mt-2.5 p-2.5 rounded-xl bg-slate-950/90 border border-slate-800">
               <div class="flex items-center justify-between text-xs font-mono font-bold mb-1.5">
-                <span class="text-emerald-400">▲ NAIK: <span id="bullProbText" class="text-base">--%</span></span>
+                <span class="text-emerald-400">▲ NAIK: <span id="bullProbText" class="text-sm">--%</span></span>
                 <span id="oiBadgePill" class="text-[10px] px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">--</span>
-                <span class="text-rose-400">▼ TURUN: <span id="bearProbText" class="text-base">--%</span></span>
+                <span class="text-rose-400">▼ TURUN: <span id="bearProbText" class="text-sm">--%</span></span>
               </div>
-              <div class="w-full h-2.5 bg-rose-500/80 rounded-full overflow-hidden flex">
+              <div class="w-full h-2 bg-rose-500/80 rounded-full overflow-hidden flex">
                 <div id="bullProbBar" class="h-full bg-emerald-400 transition-all duration-500" style="width: 50%"></div>
               </div>
-              <p id="setupTypeLabel" class="text-[11px] font-mono text-cyan-300 mt-2 text-center">Setup: Menganalisis struktur...</p>
-              <p id="validationNoteLabel" class="text-[10px] font-mono text-amber-300 mt-1 text-center font-semibold">--</p>
+              <p id="setupTypeLabel" class="text-[11px] font-mono text-cyan-300 mt-1.5 text-center">Setup: --</p>
             </div>
 
             <!-- Action Signal Banner -->
-            <div id="signalHeroBox" class="my-3 p-3.5 rounded-xl border bg-slate-900/90 border-slate-800 flex items-center justify-between">
+            <div id="signalHeroBox" class="my-2.5 p-3 rounded-xl border bg-slate-900/90 border-slate-800 flex items-center justify-between">
               <div>
                 <span class="text-[10px] font-mono uppercase text-slate-400 block" id="executionModeSub">Status Eksekusi</span>
                 <span id="signalMainText" class="text-2xl font-mono font-extrabold text-emerald-400">--</span>
@@ -316,16 +321,16 @@
             </div>
 
             <!-- Structural Levels -->
-            <div class="space-y-2 font-mono text-sm">
+            <div class="space-y-1.5 font-mono text-sm">
               <div class="flex items-center justify-between p-2.5 rounded-lg bg-cyan-950/35 border border-cyan-500/45">
                 <div>
                   <span class="text-xs text-cyan-200 font-bold block" id="entryTypeLabel">PREDICTED ENTRY PRICE</span>
-                  <span class="text-[10px] text-cyan-400" id="entrySubLabel">Titik Masuk Optimal</span>
+                  <span class="text-[10px] text-cyan-400" id="entrySubLabel">Zona Golden Wave / RF Pivot</span>
                 </div>
                 <span id="levelEntry" class="font-extrabold text-white text-base">--</span>
               </div>
 
-              <div class="flex items-center justify-between p-2.5 rounded-lg bg-rose-950/30 border border-rose-500/35">
+              <div class="flex items-center justify-between p-2 rounded-lg bg-rose-950/30 border border-rose-500/35">
                 <div>
                   <span class="text-xs text-rose-300 font-semibold block">STOP LOSS</span>
                   <span class="text-[10px] text-rose-400/80" id="slDistanceLabel">Swing Protection</span>
@@ -359,7 +364,7 @@
             </div>
 
             <!-- Position Size Calculator -->
-            <div class="mt-3 pt-3 border-t border-slate-800">
+            <div class="mt-2.5 pt-2.5 border-t border-slate-800">
               <div class="grid grid-cols-2 gap-2 mb-2">
                 <div>
                   <label class="block text-[10px] font-mono text-slate-400 mb-1">Modal ($)</label>
@@ -394,7 +399,7 @@
             <h2 class="text-sm font-bold uppercase tracking-wider text-white">Crypto Derivatives Visual Screener</h2>
             <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Price Change vs Open Interest Change</span>
           </div>
-          <p class="text-xs text-slate-400 mt-0.5">Peta kuadran arus derivatif real-time: bedakan kenaikan valid (<strong>Longs Entering</strong>) vs jebakan pantulan sementara (<strong>Shorts Closing</strong>). Klik titik koin untuk membuka chart.</p>
+          <p class="text-xs text-slate-400 mt-0.5">Pembanding arus derivatif real-time: bedakan kenaikan valid (<strong>Longs Entering</strong>) vs pantulan sementara (<strong>Shorts Closing</strong>). Klik titik koin untuk membuka chart.</p>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
@@ -407,7 +412,6 @@
         </div>
       </div>
 
-      <!-- Quadrant Legend Pills -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 mb-3 font-mono text-[11px]">
         <div class="px-3 py-1.5 rounded-lg bg-emerald-950/40 border border-emerald-500/35 flex items-center justify-between">
           <span class="text-emerald-300 font-bold">↗ LONGS ENTERING</span>
@@ -427,11 +431,10 @@
         </div>
       </div>
 
-      <div class="relative w-full h-[360px] sm:h-[410px] bg-[#070b14] rounded-xl border border-slate-800 overflow-hidden select-none">
+      <div class="relative w-full h-[350px] sm:h-[400px] bg-[#070b14] rounded-xl border border-slate-800 overflow-hidden select-none">
         <canvas id="visualScreenerCanvas" class="w-full h-full block cursor-pointer"></canvas>
         
-        <!-- Hover Tooltip for Visual Screener Dot -->
-        <div id="vsTooltip" class="hidden absolute pointer-events-none z-20 bg-slate-950/95 border border-cyan-500/60 rounded-lg px-3 py-2 shadow-2xl font-mono text-xs min-w-[195px]">
+        <div id="vsTooltip" class="hidden absolute pointer-events-none z-20 bg-slate-950/95 border border-cyan-500/60 rounded-lg px-3 py-2 shadow-2xl font-mono text-xs min-w-[205px]">
           <div class="flex items-center justify-between border-b border-slate-800 pb-1 mb-1">
             <strong id="vsTipSym" class="text-white text-sm">--</strong>
             <span id="vsTipQuad" class="text-[10px] px-1.5 py-0.5 rounded font-bold">--</span>
@@ -439,6 +442,7 @@
           <div class="space-y-0.5 text-[11px]">
             <div class="flex justify-between"><span class="text-slate-400">Price Change:</span> <strong id="vsTipPrice">--</strong></div>
             <div class="flex justify-between"><span class="text-slate-400">OI Change:</span> <strong id="vsTipOi">--</strong></div>
+            <div class="flex justify-between"><span class="text-slate-400">Golden Wave:</span> <strong id="vsTipGw" class="text-amber-300">--</strong></div>
             <div class="flex justify-between"><span class="text-slate-400">Sinyal MTF:</span> <strong id="vsTipAction" class="text-cyan-300">--</strong></div>
           </div>
           <div class="text-[9px] text-slate-500 mt-1 text-center">Klik titik untuk buka chart</div>
@@ -451,14 +455,15 @@
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
         <div>
           <div class="flex items-center gap-2">
-            <h2 class="text-sm font-bold uppercase tracking-wider text-white">Binance All-Futures Predictive Screener</h2>
+            <h2 class="text-sm font-bold uppercase tracking-wider text-white">Binance All-Futures Pullback & Opportunity Screener</h2>
             <span id="screenerCountBadge" class="text-[11px] font-mono px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-400 border border-cyan-500/30">Scanning...</span>
           </div>
-          <p class="text-xs text-slate-400 mt-0.5">Gabungan analisis teknikal SMC + Arus Derivatif (OI Quadrant). Klik baris untuk membuka chart.</p>
+          <p class="text-xs text-slate-400 mt-0.5">Filter otomatis kombinasi Golden Wave (0.5–0.618) + Range Filter B&S + Kuadran Open Interest. Klik baris untuk membuka chart.</p>
         </div>
 
         <div class="flex items-center gap-1.5 bg-slate-950 p-1 rounded-lg border border-slate-800 self-start sm:self-auto">
           <button data-filter="ALL" class="scr-filter-btn px-2.5 py-1 rounded text-xs font-mono font-semibold bg-slate-800 text-white">Semua</button>
+          <button data-filter="PULLBACK" class="scr-filter-btn px-2.5 py-1 rounded text-xs font-mono font-semibold text-amber-300 hover:bg-slate-900">Zona Pullback</button>
           <button data-filter="BULL" class="scr-filter-btn px-2.5 py-1 rounded text-xs font-mono font-semibold text-emerald-400 hover:bg-slate-900">Prediksi Naik</button>
           <button data-filter="BEAR" class="scr-filter-btn px-2.5 py-1 rounded text-xs font-mono font-semibold text-rose-400 hover:bg-slate-900">Prediksi Turun</button>
         </div>
@@ -469,8 +474,9 @@
           <thead>
             <tr class="border-b border-slate-800 text-slate-400 uppercase text-[11px]">
               <th class="py-2.5 px-3">Pair</th>
-              <th class="py-2.5 px-3">Eksekusi & Setup</th>
-              <th class="py-2.5 px-3">Kuadran OI (Derivatives)</th>
+              <th class="py-2.5 px-3">Status Eksekusi</th>
+              <th class="py-2.5 px-3">Status Golden Wave / RF</th>
+              <th class="py-2.5 px-3">Kuadran OI</th>
               <th class="py-2.5 px-3 text-center">Naik / Turun</th>
               <th class="py-2.5 px-3 text-right">Harga Live</th>
               <th class="py-2.5 px-3 text-right">Prediksi Entry</th>
@@ -480,7 +486,7 @@
           </thead>
           <tbody id="screenerTableBody" class="divide-y divide-slate-800/60">
             <tr>
-              <td colspan="8" class="py-6 text-center text-slate-500">Memuat pemindaian live seluruh pair & Open Interest...</td>
+              <td colspan="9" class="py-6 text-center text-slate-500">Memuat pemindaian Golden Wave, Range Filter & Open Interest...</td>
             </tr>
           </tbody>
         </table>
@@ -495,8 +501,10 @@
       timeframe: '15m',
       vsTimeframe: '15m',
       chartTab: 'SMC',
+      showGoldenWave: true,
+      showRfSignals: true,
       autoRefresh: true,
-      countdown: 12,
+      countdown: 10,
       timerId: null,
       latestData: null,
       screenerData: [],
@@ -564,6 +572,25 @@
         });
       });
 
+      // Layer Toggle Buttons
+      document.getElementById('toggleGoldenWaveBtn').addEventListener('click', () => {
+        state.showGoldenWave = !state.showGoldenWave;
+        const btn = document.getElementById('toggleGoldenWaveBtn');
+        btn.className = state.showGoldenWave
+          ? 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/40 font-semibold'
+          : 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] bg-slate-900 text-slate-500 border border-slate-800';
+        if (state.latestData && state.chartTab === 'SMC') drawSmcChart(state.latestData);
+      });
+
+      document.getElementById('toggleRfSignalsBtn').addEventListener('click', () => {
+        state.showRfSignals = !state.showRfSignals;
+        const btn = document.getElementById('toggleRfSignalsBtn');
+        btn.className = state.showRfSignals
+          ? 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-semibold'
+          : 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] bg-slate-900 text-slate-500 border border-slate-800';
+        if (state.latestData && state.chartTab === 'SMC') drawSmcChart(state.latestData);
+      });
+
       document.getElementById('tabSmcBtn').addEventListener('click', () => {
         state.chartTab = 'SMC';
         document.getElementById('tabSmcBtn').className = 'px-2.5 py-1 rounded-md text-[11px] font-mono font-semibold bg-amber-400 text-slate-950';
@@ -582,16 +609,16 @@
         renderTradingViewChart(state.symbol, state.timeframe);
       });
 
-      // Hover & Crosshair on Main SMC Canvas
+      // Hover & Crosshair on Main Canvas
       const canvas = document.getElementById('smcCanvas');
       canvas.addEventListener('mousemove', (e) => {
         if (!state.latestData || !state.latestData.chartData) return;
         const rect = canvas.getBoundingClientRect();
         const x = e.clientX - rect.left;
-        const padLeft = 14, padRight = 78;
+        const padLeft = 14, padRight = 84;
         const plotW = rect.width - padLeft - padRight;
         const candles = state.latestData.chartData.candles;
-        const totalSlots = candles.length + 28;
+        const totalSlots = candles.length + 24;
         const slotW = plotW / totalSlots;
         const idx = Math.floor((x - padLeft) / slotW);
         if (idx >= 0 && idx < candles.length) {
@@ -631,8 +658,8 @@
         if (closest) {
           const d = closest.data;
           vsTooltip.classList.remove('hidden');
-          const tipX = Math.min(rect.width - 210, Math.max(10, closest.x + 12));
-          const tipY = Math.min(rect.height - 115, Math.max(10, closest.y - 20));
+          const tipX = Math.min(rect.width - 220, Math.max(10, closest.x + 12));
+          const tipY = Math.min(rect.height - 135, Math.max(10, closest.y - 20));
           vsTooltip.style.left = `${tipX}px`;
           vsTooltip.style.top = `${tipY}px`;
 
@@ -649,6 +676,7 @@
           oiEl.textContent = `${d.oiChangePct >= 0 ? '+' : ''}${d.oiChangePct.toFixed(2)}%`;
           oiEl.className = d.oiChangePct >= 0 ? 'text-emerald-400' : 'text-rose-400';
 
+          document.getElementById('vsTipGw').textContent = d.gwStatusShort || '--';
           document.getElementById('vsTipAction').textContent = d.executionType || '--';
         } else {
           vsTooltip.classList.add('hidden');
@@ -685,8 +713,8 @@
         const txt = document.getElementById('countdownText');
         if (state.autoRefresh) {
           dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
-          state.countdown = 12;
-          txt.textContent = '12s';
+          state.countdown = 10;
+          txt.textContent = '10s';
         } else {
           dot.className = 'w-2 h-2 rounded-full bg-slate-600';
           txt.textContent = 'OFF';
@@ -771,7 +799,6 @@
         symbol = 'PAXGUSDT';
       }
 
-      // 1. Coba Binance Futures API terlebih dahulu (data derivatif paling akurat)
       try {
         const fRes = await fetch(`${FUTURES_BASE}/fapi/v1/klines?symbol=${symbol}&interval=${iv}&limit=${limit}`);
         if (fRes.ok) {
@@ -784,7 +811,6 @@
         }
       } catch (e) {}
 
-      // 2. Fallback ke Binance Vision Spot API jika Futures endpoint terblokir ISP lokal
       for (const base of SPOT_BASES) {
         try {
           const sRes = await fetch(`${base}/klines?symbol=${symbol}&interval=${iv}&limit=${limit}`);
@@ -801,9 +827,6 @@
       throw new Error(`Gagal memuat data ${symbol}`);
     }
 
-    /**
-     * Ambil perubahan Open Interest (OI Δ%) & Price Change (%) untuk kuadran Derivatives Visual Screener
-     */
     async function fetchDerivativesMetrics(symbol, timeframe, candles) {
       const lookbackBars = timeframe === '5m' ? 3 : (timeframe === '15m' ? 2 : 1);
       const currC = candles[candles.length - 1];
@@ -827,7 +850,6 @@
         }
       } catch (e) {}
 
-      // Fallback proxy OI berbasis ekspansi volume & Taker Net Delta jika ISP memblokir fapi
       if (oiChangePct === null) {
         const recentSlice = candles.slice(-3);
         const olderSlice = candles.slice(-15, -3);
@@ -843,46 +865,152 @@
 
     function classifyOiQuadrant(pricePct, oiPct) {
       if (pricePct >= 0 && oiPct >= 0) {
-        return {
-          code: 'LONGS_ENTERING',
-          label: 'LONGS ENTERING',
-          shortLabel: 'Longs Entering',
-          color: '#10b981',
-          badgeClass: 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40',
-          bullBias: 8
-        };
+        return { code: 'LONGS_ENTERING', label: 'LONGS ENTERING', shortLabel: 'Longs Entering', color: '#10b981', badgeClass: 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40', bullBias: 8 };
       } else if (pricePct >= 0 && oiPct < 0) {
-        return {
-          code: 'SHORTS_CLOSING',
-          label: 'SHORTS CLOSING',
-          shortLabel: 'Shorts Closing',
-          color: '#22d3ee',
-          badgeClass: 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40',
-          bullBias: -2 // Short squeeze rawan koreksi jika dikejar di atas
-        };
+        return { code: 'SHORTS_CLOSING', label: 'SHORTS CLOSING', shortLabel: 'Shorts Closing', color: '#22d3ee', badgeClass: 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40', bullBias: -2 };
       } else if (pricePct < 0 && oiPct >= 0) {
-        return {
-          code: 'SHORTS_ENTERING',
-          label: 'SHORTS ENTERING',
-          shortLabel: 'Shorts Entering',
-          color: '#f43f5e',
-          badgeClass: 'bg-rose-500/20 text-rose-300 border border-rose-500/40',
-          bullBias: -8
-        };
+        return { code: 'SHORTS_ENTERING', label: 'SHORTS ENTERING', shortLabel: 'Shorts Entering', color: '#f43f5e', badgeClass: 'bg-rose-500/20 text-rose-300 border border-rose-500/40', bullBias: -8 };
       } else {
-        return {
-          code: 'LONGS_CLOSING',
-          label: 'LONGS CLOSING',
-          shortLabel: 'Longs Closing',
-          color: '#f59e0b',
-          badgeClass: 'bg-amber-500/20 text-amber-300 border border-amber-500/40',
-          bullBias: 2 // Likuidasi long mulai jenuh
-        };
+        return { code: 'LONGS_CLOSING', label: 'LONGS CLOSING', shortLabel: 'Longs Closing', color: '#f59e0b', badgeClass: 'bg-amber-500/20 text-amber-300 border border-amber-500/40', bullBias: 2 };
       }
     }
 
     /**
-     * ANALISIS MULTI-TIMEFRAME (5m + 15m + 1H) & DERIVATIVES GUARD
+     * ============================================================================
+     * INDIKATOR BARU SESUAI SCREENSHOT:
+     * 1. Fibonacci Golden Wave (Length = 20, Fib1 = 0.5, Fib2 = 0.618)
+     * 2. Range Filter - B&S Signals (Source = close, Period = 23, Mult = 2.5)
+     * ============================================================================
+     */
+    function calculateFibonacciGoldenWave(candles, length = 20, fib1 = 0.5, fib2 = 0.618) {
+      const n = candles.length;
+      const rawHH = new Array(n).fill(null);
+      const rawLL = new Array(n).fill(null);
+
+      for (let i = 0; i < n; i++) {
+        const start = Math.max(0, i - length + 1);
+        let hh = -Infinity, ll = Infinity;
+        for (let j = start; j <= i; j++) {
+          if (candles[j].high > hh) hh = candles[j].high;
+          if (candles[j].low < ll) ll = candles[j].low;
+        }
+        rawHH[i] = hh;
+        rawLL[i] = ll;
+      }
+
+      // Smoothing wave agar membentuk pita gelombang halus seperti Flux Charts Golden Wave
+      const smoothHH = calculateEMA(rawHH, 7);
+      const smoothLL = calculateEMA(rawLL, 7);
+      const waveSeries = new Array(n).fill(null);
+
+      let isBullWave = true;
+      for (let i = 0; i < n; i++) {
+        const hh = smoothHH[i] !== null ? smoothHH[i] : rawHH[i];
+        const ll = smoothLL[i] !== null ? smoothLL[i] : rawLL[i];
+        const span = Math.max(0, hh - ll);
+        const mid = (hh + ll) * 0.5;
+        const c = candles[i].close;
+
+        // Tentukan rezim pita: Emas (Bullish Pullback Support) vs Merah (Bearish Pullback Resistance)
+        if (i > 0 && waveSeries[i - 1]) {
+          const prevW = waveSeries[i - 1];
+          if (c > prevW.upper && c > mid) isBullWave = true;
+          else if (c < prevW.lower && c < mid) isBullWave = false;
+        } else {
+          isBullWave = c >= mid;
+        }
+
+        let upper, lower;
+        if (isBullWave) {
+          // Dalam tren naik, area pullback sehat adalah koreksi 0.50 hingga 0.618 dari puncak gelombang
+          upper = hh - span * fib1;
+          lower = hh - span * fib2;
+        } else {
+          // Dalam tren turun, area pullback sehat adalah pantulan 0.50 hingga 0.618 dari dasar gelombang
+          upper = ll + span * fib2;
+          lower = ll + span * fib1;
+        }
+
+        waveSeries[i] = {
+          upper: Math.max(upper, lower),
+          lower: Math.min(upper, lower),
+          hh,
+          ll,
+          isBull: isBullWave
+        };
+      }
+      return waveSeries;
+    }
+
+    function calculateRangeFilterSignals(candles, period = 23, mult = 2.5) {
+      const n = candles.length;
+      const closes = candles.map(c => c.close);
+      const absDiff = new Array(n).fill(0);
+      for (let i = 1; i < n; i++) {
+        absDiff[i] = Math.abs(closes[i] - closes[i - 1]);
+      }
+
+      const wper = period * 2 - 1;
+      const avrng = calculateEMA(absDiff, period);
+      const smoothRng = calculateEMA(avrng.map(v => v || 0), wper).map(v => (v || 0) * mult);
+
+      const filt = new Array(n).fill(closes[0]);
+      const upward = new Array(n).fill(0);
+      const downward = new Array(n).fill(0);
+      const condIni = new Array(n).fill(0);
+      const rfSeries = new Array(n).fill(null);
+
+      for (let i = 0; i < n; i++) {
+        const x = closes[i];
+        const r = smoothRng[i];
+
+        if (i === 0) {
+          filt[i] = x;
+        } else {
+          const prevF = filt[i - 1];
+          if (x > prevF) {
+            filt[i] = (x - r < prevF) ? prevF : (x - r);
+          } else {
+            filt[i] = (x + r > prevF) ? prevF : (x + r);
+          }
+
+          if (filt[i] > prevF) {
+            upward[i] = upward[i - 1] + 1;
+            downward[i] = 0;
+          } else if (filt[i] < prevF) {
+            downward[i] = downward[i - 1] + 1;
+            upward[i] = 0;
+          } else {
+            upward[i] = upward[i - 1];
+            downward[i] = downward[i - 1];
+          }
+        }
+
+        const longCond = (x > filt[i] && upward[i] > 0);
+        const shortCond = (x < filt[i] && downward[i] > 0);
+
+        if (longCond) condIni[i] = 1;
+        else if (shortCond) condIni[i] = -1;
+        else condIni[i] = i > 0 ? condIni[i - 1] : 0;
+
+        const prevCond = i > 0 ? condIni[i - 1] : 0;
+        const buySignal = longCond && prevCond === -1;
+        const sellSignal = shortCond && prevCond === 1;
+
+        rfSeries[i] = {
+          filt: filt[i],
+          highBand: filt[i] + r,
+          lowBand: filt[i] - r,
+          isBull: condIni[i] >= 0,
+          buySignal,
+          sellSignal
+        };
+      }
+      return rfSeries;
+    }
+
+    /**
+     * ANALISIS UTAMA MULTI-TIMEFRAME + GOLDEN WAVE PULLBACK GUARD
      */
     async function fetchSingleSymbolAnalysis() {
       const refreshIcon = document.getElementById('refreshIcon');
@@ -893,11 +1021,10 @@
       try {
         banner.classList.add('hidden');
 
-        // Tarik 5m, 15m, dan 1H secara paralel agar tidak salah arah saat pembalikan!
         const [candles5m, candles15m, candles1h, candlesActive] = await Promise.all([
-          fetchSpotOrFuturesKlines(state.symbol, '5m', 210),
-          fetchSpotOrFuturesKlines(state.symbol, '15m', 210),
-          fetchSpotOrFuturesKlines(state.symbol, '1H', 210),
+          fetchSpotOrFuturesKlines(state.symbol, '5m', 220),
+          fetchSpotOrFuturesKlines(state.symbol, '15m', 220),
+          fetchSpotOrFuturesKlines(state.symbol, '1H', 220),
           state.timeframe === '15m'
             ? Promise.resolve(null)
             : fetchSpotOrFuturesKlines(state.symbol, state.timeframe, 220)
@@ -921,7 +1048,7 @@
         );
 
         state.latestData = analysis;
-        badge.textContent = 'MTF + OI LIVE ENGINE';
+        badge.textContent = 'MTF + GOLDEN WAVE LIVE';
         badge.className = 'text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
         renderDashboardData(analysis);
       } catch (err) {
@@ -962,7 +1089,10 @@
       const macd = calculateMACD(closes, 12, 26, 9);
       const bb = calculateBollingerBands(closes, 20, 2);
       const atr14 = calculateATR(highs, lows, closes, 14);
-      const volSma = calculateSMA(volumes, 20);
+
+      // Hitung Golden Wave (20, 0.5, 0.618) & Range Filter B&S (23, 2.5)
+      const goldenWave = calculateFibonacciGoldenWave(candles, 20, 0.5, 0.618);
+      const rfSignals = calculateRangeFilterSignals(candles, 23, 2.5);
 
       const liveIdx = candles.length - 1;
       const idx = candles.length - 2;
@@ -974,17 +1104,33 @@
       const liveEma200 = ema200[liveIdx] || ema200[idx];
       const liveRsi = rsi14[liveIdx] || rsi14[idx] || 50;
       const prevRsi = rsi14[idx] || 50;
-
-      const avgVol = volSma[idx] || 1;
-      const rvol = avgVol > 0 ? (volumes[idx] / avgVol) : 1;
-      const currMacdHist = macd.histogram[idx] || 0;
-      const prevMacdHist = macd.histogram[prevIdx] || 0;
-      const currMacdLine = macd.macdLine[idx] || 0;
-      const currSignalLine = macd.signalLine[idx] || 0;
       const currBB = bb[liveIdx] || bb[idx];
       const currAtr = atr14[liveIdx] || atr14[idx] || (liveHigh - liveLow);
 
-      // Taker Buy Ratio (3 candle terakhir)
+      const currGw = goldenWave[liveIdx];
+      const currRf = rfSignals[liveIdx];
+
+      // Cari sinyal BUY / SELL Range Filter terakhir
+      let lastRfTrigger = { type: 'NONE', barsAgo: 99, price: liveClose };
+      for (let k = liveIdx; k >= Math.max(0, liveIdx - 30); k--) {
+        if (rfSignals[k].buySignal) {
+          lastRfTrigger = { type: 'BUY', barsAgo: liveIdx - k, price: candles[k].low };
+          break;
+        }
+        if (rfSignals[k].sellSignal) {
+          lastRfTrigger = { type: 'SELL', barsAgo: liveIdx - k, price: candles[k].high };
+          break;
+        }
+      }
+
+      // Evaluasi Posisi Harga terhadap Zona Golden Wave (0.50 - 0.618)
+      const gwBuffer = currAtr * 0.25;
+      const isInsideGoldenWave = (
+        (liveLow <= currGw.upper + gwBuffer && liveHigh >= currGw.lower - gwBuffer) ||
+        (liveClose <= currGw.upper + gwBuffer && liveClose >= currGw.lower - gwBuffer)
+      );
+      const isRecentRfConfirm = lastRfTrigger.barsAgo <= 3;
+
       const rec3 = candles.slice(-3);
       const sumVol = rec3.reduce((s, c) => s + c.volume, 0) || 1;
       const sumBuy = rec3.reduce((s, c) => s + (c.takerBuyVol || c.volume * 0.5), 0);
@@ -994,161 +1140,143 @@
       const swings = findStructuralSwings(highs, lows, liveIdx, 60);
       const orderBlocks = detectOrderBlocks(candles, atr14, liveIdx, decimals);
 
-      // Hitung Skor Probabilitas Gabungan (Teknis + MTF + Derivatives OI + Taker Flow)
+      // Skor Probabilitas Gabungan (Golden Wave + Range Filter + MTF + Derivatives OI)
       let bullPoints = 50;
+      if (currGw.isBull) bullPoints += 8; else bullPoints -= 8;
+      if (currRf.isBull) bullPoints += 8; else bullPoints -= 8;
+      if (lastRfTrigger.type === 'BUY' && lastRfTrigger.barsAgo <= 4) bullPoints += 7;
+      if (lastRfTrigger.type === 'SELL' && lastRfTrigger.barsAgo <= 4) bullPoints -= 7;
 
-      // 1. EMA Alignment
-      if (liveClose > liveEma200) bullPoints += 8; else bullPoints -= 8;
-      if (liveEma20 > liveEma50) bullPoints += 7; else bullPoints -= 7;
+      if (liveClose > liveEma200) bullPoints += 6; else bullPoints -= 6;
+      if (liveEma20 > liveEma50) bullPoints += 5; else bullPoints -= 5;
+      if (liveRsi >= 50 && liveRsi <= 72) bullPoints += (liveRsi > prevRsi ? 5 : 3);
+      else if (liveRsi < 50 && liveRsi >= 28) bullPoints -= (liveRsi < prevRsi ? 5 : 3);
 
-      // 2. RSI & MACD
-      if (liveRsi >= 50 && liveRsi <= 72) bullPoints += (liveRsi > prevRsi ? 7 : 4);
-      else if (liveRsi < 50 && liveRsi >= 28) bullPoints -= (liveRsi < prevRsi ? 7 : 4);
-      else if (liveRsi > 75) bullPoints -= 5;
-      else if (liveRsi < 25) bullPoints += 5;
-
-      if (currMacdLine > currSignalLine && currMacdHist > prevMacdHist) bullPoints += 6;
-      else if (currMacdLine < currSignalLine && currMacdHist < prevMacdHist) bullPoints -= 6;
-
-      // 3. Multi-Timeframe Consensus (Bobot tinggi agar tidak lawan arus 1H!)
       if (mtf) {
-        bullPoints += Math.round(mtf.tf1h.score * 9);
-        bullPoints += Math.round(mtf.tf15m.score * 5);
-        bullPoints += Math.round(mtf.tf5m.score * 4);
+        bullPoints += Math.round(mtf.tf1h.score * 7);
+        bullPoints += Math.round(mtf.tf15m.score * 4);
+        bullPoints += Math.round(mtf.tf5m.score * 3);
       }
-
-      // 4. Derivatives Open Interest Quadrant & Taker Volume Flow
-      if (deriv && deriv.quadrant) {
-        bullPoints += deriv.quadrant.bullBias;
-      }
-      if (takerBuyPct >= 54) bullPoints += 5;
-      else if (takerBuyPct <= 46) bullPoints -= 5;
+      if (deriv && deriv.quadrant) bullPoints += deriv.quadrant.bullBias;
+      if (takerBuyPct >= 54) bullPoints += 4;
+      else if (takerBuyPct <= 46) bullPoints -= 4;
 
       const bullishProb = Math.min(94, Math.max(6, Math.round(bullPoints)));
       const bearishProb = 100 - bullishProb;
       const direction = bullishProb >= 50 ? 'BUY' : 'SELL';
 
-      // --- GUARD 1: DETEKSI "SUDAH JALAN DULUAN" (VELOCITY / CHASING) ---
-      const prevBody = Math.abs(closes[idx] - opens[idx]);
-      const liveBody = Math.abs(liveClose - liveOpen);
-      const twoBarMove = Math.abs(liveClose - opens[idx]);
-      const distFromEma20 = Math.abs(liveClose - liveEma20);
-      const isAlreadyMoved = (
-        twoBarMove > currAtr * 0.85 ||
-        liveBody > currAtr * 0.55 ||
-        distFromEma20 > currAtr * 0.55
-      );
+      // Deteksi Anti-Chasing (Harga sudah lari jauh dari Golden Wave & Range Filter)
+      const distFromGwMid = Math.abs(liveClose - ((currGw.upper + currGw.lower) * 0.5));
+      const isOverextended = distFromGwMid > currAtr * 1.15;
 
-      // --- GUARD 2: KONFIRMASI BREAK OF STRUCTURE (BOS) DI 5m AGAR TIDAK TANGKAP PISAU JATUH ---
-      let confirmed5mTurn = true;
-      if (candles5m && candles5m.length >= 6) {
-        const c5Live = candles5m[candles5m.length - 1];
-        const prev3High5m = Math.max(...candles5m.slice(-4, -1).map(c => c.high));
-        const prev3Low5m = Math.min(...candles5m.slice(-4, -1).map(c => c.low));
-        if (direction === 'BUY') {
-          confirmed5mTurn = c5Live.close > prev3High5m || (c5Live.close > c5Live.open && takerBuyPct >= 52);
-        } else {
-          confirmed5mTurn = c5Live.close < prev3Low5m || (c5Live.close < c5Live.open && takerBuyPct <= 48);
-        }
-      }
-
-      const isHtfAligned = mtf
-        ? (direction === 'BUY' ? mtf.tf1h.score >= 0 : mtf.tf1h.score <= 0)
-        : true;
-      const isOiSupportive = deriv
-        ? (direction === 'BUY' ? deriv.quadrant.code !== 'SHORTS_ENTERING' : deriv.quadrant.code !== 'LONGS_ENTERING')
-        : true;
-
-      const nearestDemand = (orderBlocks.demandZones || [])[0];
-      const nearestSupply = (orderBlocks.supplyZones || [])[0];
-
-      let executionType = '', setupType = '', validationNote = '', predictedEntryPrice = liveClose;
+      let executionType = '', setupType = '', predictedEntryPrice = liveClose;
+      let pbReminder = { status: 'WAIT', badge: '', headline: '', detail: '', colorClass: '' };
 
       if (direction === 'BUY') {
-        const isNearSupport = (
-          liveLow <= liveEma20 * 1.0025 ||
-          liveLow <= liveEma50 * 1.0025 ||
-          liveLow <= currBB.lower * 1.002 ||
-          (nearestDemand && liveLow <= nearestDemand.top * 1.0015)
-        );
-
-        if (isNearSupport && !isAlreadyMoved && confirmed5mTurn && isHtfAligned && isOiSupportive) {
+        const gwTargetEntry = roundTo((currGw.upper + currGw.lower) * 0.5, decimals);
+        if ((isRecentRfConfirm && lastRfTrigger.type === 'BUY' && !isOverextended) || (isInsideGoldenWave && liveClose >= currRf.filt && !isOverextended)) {
           executionType = 'BUY NOW';
           predictedEntryPrice = liveClose;
-          setupType = 'Confirmed MTF + OI Reversal';
-          validationNote = `5m BOS valid + 1H searah (${deriv.quadrant.shortLabel})`;
+          setupType = isRecentRfConfirm ? `RF BUY Bubble (${lastRfTrigger.barsAgo} bar lalu)` : 'Pantulan Zona Golden Wave';
+          pbReminder = {
+            status: 'CONFIRMED',
+            badge: '✅ KONFIRMASI PULLBACK VALID',
+            headline: `Sinyal BUY Terkonfirmasi di Area Golden Wave (${formatPrice(currGw.lower, decimals)}–${formatPrice(currGw.upper, decimals)})`,
+            detail: `Harga memantul dari pita Golden Wave (0.5–0.618) dan menembus ke atas Range Filter (${formatPrice(currRf.filt, decimals)}). Risiko terukur dengan SL di bawah pita emas.`,
+            colorClass: 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300'
+          };
+        } else if (isInsideGoldenWave) {
+          executionType = 'BUY LIMIT';
+          predictedEntryPrice = Math.min(liveClose, roundTo(currGw.upper, decimals));
+          setupType = 'Di Dalam Zona Golden Wave';
+          pbReminder = {
+            status: 'IN_ZONE',
+            badge: '🎯 DI DALAM GOLDEN WAVE (0.5–0.618)',
+            headline: `Harga Masuk Area Pullback Ideal (${formatPrice(currGw.lower, decimals)} – ${formatPrice(currGw.upper, decimals)})`,
+            detail: `Jangan panik saat candle merah menyentuh pita emas ini. Tunggu candle tutup hijau di atas Range Filter (${formatPrice(currRf.filt, decimals)}) atau pasang antrean BUY LIMIT di ${formatPrice(predictedEntryPrice, decimals)}.`,
+            colorClass: 'bg-amber-500/15 border-amber-500/50 text-amber-300'
+          };
         } else {
           executionType = 'BUY LIMIT';
-          const candidateSupports = [
-            liveEma20,
-            nearestDemand ? nearestDemand.top : null,
-            (liveClose - currAtr * 0.45)
-          ].filter(v => v !== null && v < liveClose && (liveClose - v) <= currAtr * 1.4);
-
-          predictedEntryPrice = candidateSupports.length > 0 ? Math.max(...candidateSupports) : (liveClose - currAtr * 0.40);
-
-          if (isAlreadyMoved) {
-            setupType = '⚠️ Harga Sudah Jalan Duluan';
-            validationNote = `Jangan kejar di ${roundTo(liveClose, decimals)}! Jemput koreksi di ${roundTo(predictedEntryPrice, decimals)}`;
-          } else if (!isHtfAligned || !confirmed5mTurn) {
-            setupType = '🛡️ Reversal Guard (Tunggu 5m/1H)';
-            validationNote = `1H masih menekan/5m belum breakout. Antre Buy di ${roundTo(predictedEntryPrice, decimals)}`;
-          } else {
-            setupType = 'Predictive Pullback Zone';
-            validationNote = `Tunggu pantulan area support di ${roundTo(predictedEntryPrice, decimals)}`;
-          }
+          predictedEntryPrice = gwTargetEntry < liveClose ? gwTargetEntry : roundTo(liveClose - currAtr * 0.45, decimals);
+          setupType = 'Tunggu Pullback ke Golden Wave';
+          pbReminder = {
+            status: 'WAIT',
+            badge: '⏳ JANGAN KEJAR — TUNGGU PULLBACK',
+            headline: `Harga Terlalu Jauh di Atas Golden Wave (${formatPrice(currGw.upper, decimals)})`,
+            detail: `Jangan FOMO entry pasar sekarang! Biarkan harga turun menjemput zona koreksi 0.5–0.618 di sekitar ${formatPrice(predictedEntryPrice, decimals)} sebelum masuk Buy.`,
+            colorClass: 'bg-cyan-500/10 border-cyan-500/40 text-cyan-300'
+          };
         }
       } else {
-        const isNearResistance = (
-          liveHigh >= liveEma20 * 0.9975 ||
-          liveHigh >= liveEma50 * 0.9975 ||
-          liveHigh >= currBB.upper * 0.998 ||
-          (nearestSupply && liveHigh >= nearestSupply.bottom * 0.9985)
-        );
-
-        if (isNearResistance && !isAlreadyMoved && confirmed5mTurn && isHtfAligned && isOiSupportive) {
+        const gwTargetEntry = roundTo((currGw.upper + currGw.lower) * 0.5, decimals);
+        if ((isRecentRfConfirm && lastRfTrigger.type === 'SELL' && !isOverextended) || (isInsideGoldenWave && liveClose <= currRf.filt && !isOverextended)) {
           executionType = 'SELL NOW';
           predictedEntryPrice = liveClose;
-          setupType = 'Confirmed MTF + OI Rejection';
-          validationNote = `5m breakdown valid + 1H searah (${deriv.quadrant.shortLabel})`;
+          setupType = isRecentRfConfirm ? `RF SELL Bubble (${lastRfTrigger.barsAgo} bar lalu)` : 'Penolakan Zona Golden Wave';
+          pbReminder = {
+            status: 'CONFIRMED',
+            badge: '✅ KONFIRMASI PULLBACK SHORT VALID',
+            headline: `Sinyal SELL Terkonfirmasi di Area Golden Wave (${formatPrice(currGw.lower, decimals)}–${formatPrice(currGw.upper, decimals)})`,
+            detail: `Harga tertolak dari pita Golden Wave (0.5–0.618) dan menembus ke bawah Range Filter (${formatPrice(currRf.filt, decimals)}). Valid untuk posisi Short.`,
+            colorClass: 'bg-rose-500/15 border-rose-500/50 text-rose-300'
+          };
+        } else if (isInsideGoldenWave) {
+          executionType = 'SELL LIMIT';
+          predictedEntryPrice = Math.max(liveClose, roundTo(currGw.lower, decimals));
+          setupType = 'Di Dalam Zona Golden Wave';
+          pbReminder = {
+            status: 'IN_ZONE',
+            badge: '🎯 DI DALAM GOLDEN WAVE (0.5–0.618)',
+            headline: `Harga Rebound ke Area Pullback Ideal (${formatPrice(currGw.lower, decimals)} – ${formatPrice(currGw.upper, decimals)})`,
+            detail: `Harga sedang menguji batas resistance Golden Wave. Tunggu penolakan di bawah Range Filter (${formatPrice(currRf.filt, decimals)}) atau pasang SELL LIMIT di ${formatPrice(predictedEntryPrice, decimals)}.`,
+            colorClass: 'bg-amber-500/15 border-amber-500/50 text-amber-300'
+          };
         } else {
           executionType = 'SELL LIMIT';
-          const candidateResistances = [
-            liveEma20,
-            nearestSupply ? nearestSupply.bottom : null,
-            (liveClose + currAtr * 0.45)
-          ].filter(v => v !== null && v > liveClose && (v - liveClose) <= currAtr * 1.4);
-
-          predictedEntryPrice = candidateResistances.length > 0 ? Math.min(...candidateResistances) : (liveClose + currAtr * 0.40);
-
-          if (isAlreadyMoved) {
-            setupType = '⚠️ Harga Sudah Turun Duluan';
-            validationNote = `Jangan jual di bawah ${roundTo(liveClose, decimals)}! Jemput pantulan di ${roundTo(predictedEntryPrice, decimals)}`;
-          } else if (!isHtfAligned || !confirmed5mTurn) {
-            setupType = '🛡️ Reversal Guard (Tunggu 5m/1H)';
-            validationNote = `1H masih menahan/5m belum breakdown. Antre Sell di ${roundTo(predictedEntryPrice, decimals)}`;
-          } else {
-            setupType = 'Predictive Rally Rejection';
-            validationNote = `Tunggu koreksi naik ke resistance di ${roundTo(predictedEntryPrice, decimals)}`;
-          }
+          predictedEntryPrice = gwTargetEntry > liveClose ? gwTargetEntry : roundTo(liveClose + currAtr * 0.45, decimals);
+          setupType = 'Tunggu Pullback ke Golden Wave';
+          pbReminder = {
+            status: 'WAIT',
+            badge: '⏳ JANGAN KEJAR — TUNGGU REBOUND',
+            headline: `Harga Terlalu Jauh di Bawah Golden Wave (${formatPrice(currGw.lower, decimals)})`,
+            detail: `Hindari membuka posisi Short di dasar harga! Tunggu harga memantul naik ke zona 0.5–0.618 di sekitar ${formatPrice(predictedEntryPrice, decimals)}.`,
+            colorClass: 'bg-cyan-500/10 border-cyan-500/40 text-cyan-300'
+          };
         }
       }
 
       const marketBias = bullishProb >= 70 ? 'STRONG BULLISH' : (bullishProb >= 50 ? 'BULLISH' : (bearishProb >= 70 ? 'STRONG BEARISH' : 'BEARISH'));
       const riskSetup = calculateStructuralTargets(direction, predictedEntryPrice, currAtr, currBB, swings, orderBlocks, decimals);
 
+      const gwStatusShort = isInsideGoldenWave ? 'IN GOLDEN WAVE' : (isRecentRfConfirm ? `RF ${lastRfTrigger.type}` : (currGw.isBull ? 'GW BULL' : 'GW BEAR'));
+
       const resObj = {
         symbol, timeframe,
         candleTimeISO: new Date(candles[liveIdx].time).toISOString(),
+        candleOpenTime: candles[liveIdx].time,
         signal: direction,
         executionType,
         setupType,
-        validationNote,
         marketBias,
         decimals,
         mtf,
         derivatives: deriv,
         takerBuyPct: roundTo(takerBuyPct, 1),
+        goldenWaveLatest: {
+          upper: roundTo(currGw.upper, decimals),
+          lower: roundTo(currGw.lower, decimals),
+          isBull: currGw.isBull,
+          isInside: isInsideGoldenWave,
+          statusShort: gwStatusShort
+        },
+        rfLatest: {
+          filt: roundTo(currRf.filt, decimals),
+          isBull: currRf.isBull,
+          lastType: lastRfTrigger.type,
+          barsAgo: lastRfTrigger.barsAgo
+        },
+        pullbackReminder: pbReminder,
         probability: { bullish: bullishProb, bearish: bearishProb },
         price: { open: roundTo(opens[idx], decimals), high: roundTo(highs[idx], decimals), low: roundTo(lows[idx], decimals), close: roundTo(closes[idx], decimals), live: roundTo(liveClose, decimals) },
         indicators: {
@@ -1156,15 +1284,13 @@
           ema50: roundTo(liveEma50, decimals),
           ema200: roundTo(liveEma200, decimals),
           rsi14: roundTo(liveRsi, 2),
-          rvol: roundTo(rvol, 2),
-          atr14: roundTo(currAtr, decimals),
-          bollingerBands: { upper: roundTo(currBB.upper, decimals), lower: roundTo(currBB.lower, decimals) }
+          atr14: roundTo(currAtr, decimals)
         },
         riskManagement: riskSetup
       };
 
       if (includeChartDetails) {
-        const visibleCount = 85;
+        const visibleCount = 90;
         const startIdx = Math.max(0, candles.length - visibleCount);
         const chartCandles = [];
         for (let i = startIdx; i < candles.length; i++) {
@@ -1174,14 +1300,18 @@
             high: roundTo(candles[i].high, decimals),
             low: roundTo(candles[i].low, decimals),
             close: roundTo(candles[i].close, decimals),
-            ema20: roundTo(ema20[i], decimals),
-            ema50: roundTo(ema50[i], decimals)
+            gwUpper: roundTo(goldenWave[i].upper, decimals),
+            gwLower: roundTo(goldenWave[i].lower, decimals),
+            gwIsBull: goldenWave[i].isBull,
+            rfFilt: roundTo(rfSignals[i].filt, decimals),
+            rfIsBull: rfSignals[i].isBull,
+            rfBuy: rfSignals[i].buySignal,
+            rfSell: rfSignals[i].sellSignal
           });
         }
         resObj.chartData = {
           candles: chartCandles,
           orderBlocks,
-          historicalSignals: generateHistoricalChartSignals(candles, ema20, ema50, ema200, rsi14, startIdx, decimals),
           futurePath: generateFutureProjectionWave(liveClose, predictedEntryPrice, executionType, riskSetup, currAtr, decimals)
         };
       }
@@ -1215,18 +1345,18 @@
           const sym = t.symbol || '';
           if (!sym.endsWith('USDT')) return false;
           if (excluded.some(s => sym.endsWith(s))) return false;
-          return parseFloat(t.quoteVolume || 0) >= 15000000;
+          return parseFloat(t.quoteVolume || 0) >= 12000000;
         });
 
         const dl = document.getElementById('futuresSymbolList');
-        const allSyms = ['XAUUSD', ...valid.map(v => v.symbol)];
-        dl.innerHTML = allSyms.map(s => `<option value="${s}"></option>`).join('');
+        const allSyms = ['XAUUSD', 'RIVERUSDT', ...valid.map(v => v.symbol)];
+        dl.innerHTML = Array.from(new Set(allSyms)).map(s => `<option value="${s}"></option>`).join('');
 
-        const topVol = [...valid].sort((a, b) => parseFloat(b.quoteVolume) - parseFloat(a.quoteVolume)).slice(0, 18);
+        const topVol = [...valid].sort((a, b) => parseFloat(b.quoteVolume) - parseFloat(a.quoteVolume)).slice(0, 16);
         const topMov = [...valid].sort((a, b) => Math.abs(parseFloat(b.priceChangePercent)) - Math.abs(parseFloat(a.priceChangePercent))).slice(0, 8);
         const scanSet = Array.from(new Set([
           ...(state.symbol !== 'XAUUSD' ? [state.symbol] : []),
-          'BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 'DOGEUSDT', 'SUIUSDT', 'PEPEUSDT',
+          'BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'RIVERUSDT', 'BNBUSDT', 'XRPUSDT', 'DOGEUSDT', 'SUIUSDT',
           ...topVol.map(x => x.symbol), ...topMov.map(x => x.symbol)
         ])).slice(0, 26);
 
@@ -1241,6 +1371,7 @@
               priceChangePct: deriv.priceChangePct,
               oiChangePct: deriv.oiChangePct,
               quadrant: deriv.quadrant,
+              gwStatusShort: analysis.goldenWaveLatest.statusShort,
               executionType: analysis.executionType,
               analysis
             };
@@ -1253,11 +1384,13 @@
         state.vsPoints = cleanVs;
         drawVisualScreenerChart();
 
-        const tableList = cleanVs.map(x => x.analysis).filter(r => Math.max(r.probability.bullish, r.probability.bearish) >= 54);
+        const tableList = cleanVs.map(x => x.analysis).filter(r => Math.max(r.probability.bullish, r.probability.bearish) >= 53);
         tableList.sort((a, b) => {
+          const pbA = a.goldenWaveLatest.isInside ? 120 : 0;
+          const pbB = b.goldenWaveLatest.isInside ? 120 : 0;
           const nowA = (a.executionType === 'BUY NOW' || a.executionType === 'SELL NOW') ? 100 : 0;
           const nowB = (b.executionType === 'BUY NOW' || b.executionType === 'SELL NOW') ? 100 : 0;
-          return (nowB + Math.max(b.probability.bullish, b.probability.bearish)) - (nowA + Math.max(a.probability.bullish, a.probability.bearish));
+          return (pbB + nowB + Math.max(b.probability.bullish, b.probability.bearish)) - (pbA + nowA + Math.max(a.probability.bullish, a.probability.bearish));
         });
 
         state.screenerData = tableList;
@@ -1269,7 +1402,7 @@
     }
 
     /**
-     * RENDER PETA 4 KUADRAN: CRYPTO DERIVATIVES VISUAL SCREENER (Price Δ vs OI Δ)
+     * RENDER PETA 4 KUADRAN: CRYPTO DERIVATIVES VISUAL SCREENER
      */
     function drawVisualScreenerChart() {
       const canvas = document.getElementById('visualScreenerCanvas');
@@ -1290,9 +1423,7 @@
       const midX = padL + plotW / 2;
       const midY = padT + plotH / 2;
 
-      // Hitung skala sumbu dinamis agar semua titik koin rapi di dalam kotak
-      let maxAbsPrice = 2.0;
-      let maxAbsOi = 2.0;
+      let maxAbsPrice = 2.0, maxAbsOi = 2.0;
       state.vsPoints.forEach(p => {
         if (Math.abs(p.priceChangePct) > maxAbsPrice) maxAbsPrice = Math.abs(p.priceChangePct);
         if (Math.abs(p.oiChangePct) > maxAbsOi) maxAbsOi = Math.abs(p.oiChangePct);
@@ -1300,52 +1431,26 @@
       maxAbsPrice = Math.ceil(maxAbsPrice * 1.25 * 2) / 2;
       maxAbsOi = Math.ceil(maxAbsOi * 1.25 * 2) / 2;
 
-      // Background 4 Kuadran (Mirip CoinGlass Visual Screener dengan tema gelap kontras tinggi)
-      // Top-Left: SHORTS CLOSING
-      ctx.fillStyle = 'rgba(14, 116, 144, 0.22)';
-      ctx.fillRect(padL, padT, plotW / 2, plotH / 2);
+      ctx.fillStyle = 'rgba(14, 116, 144, 0.22)'; ctx.fillRect(padL, padT, plotW / 2, plotH / 2);
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.24)'; ctx.fillRect(midX, padT, plotW / 2, plotH / 2);
+      ctx.fillStyle = 'rgba(217, 119, 6, 0.18)';  ctx.fillRect(padL, midY, plotW / 2, plotH / 2);
+      ctx.fillStyle = 'rgba(225, 29, 72, 0.20)';  ctx.fillRect(midX, midY, plotW / 2, plotH / 2);
 
-      // Top-Right: LONGS ENTERING
-      ctx.fillStyle = 'rgba(16, 185, 129, 0.24)';
-      ctx.fillRect(midX, padT, plotW / 2, plotH / 2);
-
-      // Bottom-Left: LONGS CLOSING
-      ctx.fillStyle = 'rgba(217, 119, 6, 0.18)';
-      ctx.fillRect(padL, midY, plotW / 2, plotH / 2);
-
-      // Bottom-Right: SHORTS ENTERING
-      ctx.fillStyle = 'rgba(225, 29, 72, 0.20)';
-      ctx.fillRect(midX, midY, plotW / 2, plotH / 2);
-
-      // Watermark Label Kuadran di Tengah Setiap Kotak
       ctx.save();
-      ctx.font = 'bold 14px "Inter", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = 'rgba(103, 232, 249, 0.28)';
-      ctx.fillText('SHORTS CLOSING', padL + plotW * 0.25, padT + plotH * 0.25);
-
-      ctx.fillStyle = 'rgba(110, 231, 183, 0.32)';
-      ctx.fillText('LONGS ENTERING', padL + plotW * 0.75, padT + plotH * 0.25);
-
-      ctx.fillStyle = 'rgba(252, 211, 77, 0.26)';
-      ctx.fillText('LONGS CLOSING', padL + plotW * 0.25, padT + plotH * 0.75);
-
-      ctx.fillStyle = 'rgba(253, 164, 175, 0.28)';
-      ctx.fillText('SHORTS ENTERING', padL + plotW * 0.75, padT + plotH * 0.75);
+      ctx.font = 'bold 14px "Inter", sans-serif'; ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(103, 232, 249, 0.28)'; ctx.fillText('SHORTS CLOSING', padL + plotW * 0.25, padT + plotH * 0.25);
+      ctx.fillStyle = 'rgba(110, 231, 183, 0.32)'; ctx.fillText('LONGS ENTERING', padL + plotW * 0.75, padT + plotH * 0.25);
+      ctx.fillStyle = 'rgba(252, 211, 77, 0.26)';  ctx.fillText('LONGS CLOSING', padL + plotW * 0.25, padT + plotH * 0.75);
+      ctx.fillStyle = 'rgba(253, 164, 175, 0.28)'; ctx.fillText('SHORTS ENTERING', padL + plotW * 0.75, padT + plotH * 0.75);
       ctx.restore();
 
-      // Garis Sumbu Utama X = 0 dan Y = 0
-      ctx.strokeStyle = 'rgba(226, 232, 240, 0.35)';
-      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.35)'; ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.moveTo(midX, padT); ctx.lineTo(midX, padT + plotH);
       ctx.moveTo(padL, midY); ctx.lineTo(padL + plotW, midY);
       ctx.stroke();
 
-      // Label Angka Sumbu Y (Price Change %) & X (OI Change %)
-      ctx.fillStyle = '#94a3b8';
-      ctx.font = '10px "JetBrains Mono", monospace';
-      ctx.textAlign = 'right';
+      ctx.fillStyle = '#94a3b8'; ctx.font = '10px "JetBrains Mono", monospace'; ctx.textAlign = 'right';
       ctx.fillText(`+${maxAbsPrice.toFixed(1)}%`, padL - 6, padT + 10);
       ctx.fillText('0%', padL - 6, midY + 3);
       ctx.fillText(`-${maxAbsPrice.toFixed(1)}%`, padL - 6, padT + plotH - 2);
@@ -1355,15 +1460,9 @@
       ctx.fillText('Open Interest Change (%)', midX, H - 10);
       ctx.fillText(`+${maxAbsOi.toFixed(1)}%`, padL + plotW - 16, H - 10);
 
-      // Judul Sumbu Y Vertikal
-      ctx.save();
-      ctx.translate(13, midY);
-      ctx.rotate(-Math.PI / 2);
-      ctx.textAlign = 'center';
-      ctx.fillText('Price Change (%)', 0, 0);
-      ctx.restore();
+      ctx.save(); ctx.translate(13, midY); ctx.rotate(-Math.PI / 2); ctx.textAlign = 'center';
+      ctx.fillText('Price Change (%)', 0, 0); ctx.restore();
 
-      // Plot Titik Koin
       state.vsDotScreenCoords = [];
       state.vsPoints.forEach(pt => {
         const normX = Math.max(-1, Math.min(1, pt.oiChangePct / maxAbsOi));
@@ -1375,30 +1474,23 @@
         state.vsDotScreenCoords.push({ x, y, data: pt });
 
         if (isSelected) {
-          ctx.beginPath();
-          ctx.arc(x, y, 10, 0, Math.PI * 2);
-          ctx.fillStyle = 'rgba(250, 204, 21, 0.25)';
-          ctx.fill();
-          ctx.strokeStyle = '#facc15';
-          ctx.lineWidth = 1.8;
-          ctx.stroke();
+          ctx.beginPath(); ctx.arc(x, y, 10, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(250, 204, 21, 0.25)'; ctx.fill();
+          ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.8; ctx.stroke();
         }
 
-        ctx.beginPath();
-        ctx.arc(x, y, isSelected ? 5 : 4, 0, Math.PI * 2);
-        ctx.fillStyle = isSelected ? '#facc15' : pt.quadrant.color;
-        ctx.fill();
+        ctx.beginPath(); ctx.arc(x, y, isSelected ? 5 : 4, 0, Math.PI * 2);
+        ctx.fillStyle = isSelected ? '#facc15' : pt.quadrant.color; ctx.fill();
 
         ctx.font = isSelected ? 'bold 11px "JetBrains Mono", monospace' : '10px "JetBrains Mono", monospace';
-        ctx.fillStyle = isSelected ? '#fde047' : '#e2e8f0';
-        ctx.textAlign = 'center';
+        ctx.fillStyle = isSelected ? '#fde047' : '#e2e8f0'; ctx.textAlign = 'center';
         ctx.fillText(pt.shortName, x, y - 8);
       });
     }
 
     /**
      * ============================================================================
-     * RENDERING CHART UTAMA & PANEL KANAN
+     * RENDERING CHART UTAMA: GOLDEN WAVE (0.5-0.618) + RANGE FILTER BUY/SELL BUBBLES
      * ============================================================================
      */
     function drawSmcChart(data, crossX = null, crossY = null) {
@@ -1414,35 +1506,39 @@
       ctx.scale(dpr, dpr);
 
       const W = rect.width, H = rect.height;
-      const padLeft = 14, padRight = 78, padTop = 36, padBottom = 26;
+      const padLeft = 14, padRight = 84, padTop = 38, padBottom = 26;
       const plotW = W - padLeft - padRight, plotH = H - padTop - padBottom;
 
       const candles = data.chartData.candles || [];
       const futurePath = data.chartData.futurePath || [];
-      const orderBlocks = data.chartData.orderBlocks || { supplyZones: [], demandZones: [] };
-      const markers = data.chartData.historicalSignals || [];
       const lvl = data.riskManagement, dec = data.decimals || 2;
       if (candles.length === 0) return;
 
       let minP = Infinity, maxP = -Infinity;
-      candles.forEach(c => { if (c.low < minP) minP = c.low; if (c.high > maxP) maxP = c.high; });
+      candles.forEach(c => {
+        if (c.low < minP) minP = c.low;
+        if (c.high > maxP) maxP = c.high;
+        if (state.showGoldenWave) {
+          if (c.gwLower && c.gwLower < minP) minP = c.gwLower;
+          if (c.gwUpper && c.gwUpper > maxP) maxP = c.gwUpper;
+        }
+      });
       futurePath.forEach(p => { if (p < minP) minP = p; if (p > maxP) maxP = p; });
-      if (lvl) [lvl.entry, lvl.stopLoss, lvl.tp1, lvl.tp2].forEach(v => { if (v && v < minP) minP = v; if (v && v > maxP) maxP = v; });
-      (orderBlocks.supplyZones || []).forEach(z => { if (z.top > maxP) maxP = z.top; });
-      (orderBlocks.demandZones || []).forEach(z => { if (z.bottom < minP) minP = z.bottom; });
+      if (lvl) [lvl.entry, lvl.stopLoss, lvl.tp1].forEach(v => { if (v && v < minP) minP = v; if (v && v > maxP) maxP = v; });
 
       const range = (maxP - minP) || 1;
-      minP -= range * 0.08; maxP += range * 0.08;
+      minP -= range * 0.09; maxP += range * 0.09;
 
       const priceToY = (p) => padTop + ((maxP - p) / (maxP - minP)) * plotH;
-      const totalSlots = candles.length + futurePath.length;
+      const totalSlots = candles.length + 24;
       const slotW = plotW / totalSlots;
       const indexToX = (i) => padLeft + (i + 0.5) * slotW;
 
       ctx.fillStyle = '#070a10';
       ctx.fillRect(0, 0, W, H);
 
-      ctx.strokeStyle = 'rgba(30, 41, 59, 0.35)';
+      // Grid horizontal
+      ctx.strokeStyle = 'rgba(30, 41, 59, 0.32)';
       ctx.lineWidth = 1;
       for (let g = 0; g <= 6; g++) {
         const y = padTop + (plotH / 6) * g;
@@ -1453,40 +1549,60 @@
       }
 
       const nowX = indexToX(candles.length - 1);
-      ctx.save(); ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)'; ctx.setLineDash([4, 4]);
+      ctx.save(); ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)'; ctx.setLineDash([4, 4]);
       ctx.beginPath(); ctx.moveTo(nowX, padTop); ctx.lineTo(nowX, H - padBottom); ctx.stroke(); ctx.restore();
 
-      (orderBlocks.supplyZones || []).forEach((z, idxZ) => {
-        const yTop = priceToY(z.top), yBot = priceToY(z.bottom), boxH = Math.max(8, yBot - yTop);
-        const startX = padLeft + plotW * 0.22;
-        ctx.fillStyle = idxZ === 0 ? 'rgba(225, 29, 72, 0.22)' : 'rgba(225, 29, 72, 0.14)';
-        ctx.fillRect(startX, yTop, (W - padRight) - startX, boxH);
-        ctx.strokeStyle = 'rgba(244, 63, 94, 0.65)'; ctx.strokeRect(startX, yTop, (W - padRight) - startX, boxH);
-        drawCalloutTag(ctx, startX + (W - padRight - startX) * 0.55, yTop, formatPrice(z.top, dec), '#1d4ed8', '#facc15');
-      });
+      // 1. GAMBAR PITA FIBONACCI GOLDEN WAVE (20, 0.5, 0.618) — PERSIS SEPERTI SCREENSHOT
+      if (state.showGoldenWave && candles.length > 1) {
+        for (let i = 0; i < candles.length - 1; i++) {
+          const c0 = candles[i], c1 = candles[i + 1];
+          const x0 = indexToX(i), x1 = indexToX(i + 1);
+          const yU0 = priceToY(c0.gwUpper), yL0 = priceToY(c0.gwLower);
+          const yU1 = priceToY(c1.gwUpper), yL1 = priceToY(c1.gwLower);
 
-      (orderBlocks.demandZones || []).forEach((z, idxZ) => {
-        const yTop = priceToY(z.top), yBot = priceToY(z.bottom), boxH = Math.max(8, yBot - yTop);
-        const startX = padLeft + plotW * 0.12;
-        ctx.fillStyle = idxZ === 0 ? 'rgba(234, 179, 8, 0.18)' : 'rgba(16, 185, 129, 0.15)';
-        ctx.fillRect(startX, yTop, (W - padRight) - startX, boxH);
-        ctx.strokeStyle = idxZ === 0 ? 'rgba(250, 204, 21, 0.65)' : 'rgba(16, 185, 129, 0.6)'; ctx.strokeRect(startX, yTop, (W - padRight) - startX, boxH);
-        drawCalloutTag(ctx, startX + (W - padRight - startX) * 0.45, yBot + 18, formatPrice(z.bottom, dec), '#065f46', '#6ee7b7');
-      });
+          ctx.beginPath();
+          ctx.moveTo(x0, yU0);
+          ctx.lineTo(x1, yU1);
+          ctx.lineTo(x1, yL1);
+          ctx.lineTo(x0, yL0);
+          ctx.closePath();
 
+          // Emas hangat saat tren naik, merah marun saat tren turun
+          ctx.fillStyle = c1.gwIsBull ? 'rgba(202, 138, 4, 0.24)' : 'rgba(190, 18, 60, 0.26)';
+          ctx.fill();
+
+          // Garis tepi atas & bawah gelombang
+          ctx.strokeStyle = c1.gwIsBull ? 'rgba(234, 179, 8, 0.72)' : 'rgba(244, 63, 94, 0.75)';
+          ctx.lineWidth = 1.1;
+          ctx.beginPath(); ctx.moveTo(x0, yU0); ctx.lineTo(x1, yU1); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(x0, yL0); ctx.lineTo(x1, yL1); ctx.stroke();
+        }
+      }
+
+      // 2. GARIS RANGE FILTER (23, 2.5)
+      if (state.showRfSignals && candles.length > 1) {
+        for (let i = 0; i < candles.length - 1; i++) {
+          const c0 = candles[i], c1 = candles[i + 1];
+          ctx.strokeStyle = c1.rfIsBull ? 'rgba(16, 185, 129, 0.75)' : 'rgba(244, 63, 94, 0.75)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(indexToX(i), priceToY(c0.rfFilt));
+          ctx.lineTo(indexToX(i + 1), priceToY(c1.rfFilt));
+          ctx.stroke();
+        }
+      }
+
+      // 3. GARIS TARGET ENTRY, SL & TP
       if (lvl) {
         drawHorizontalTargetLine(ctx, nowX, W - padRight, priceToY(lvl.entry), '#38bdf8', `ENTRY ${formatPrice(lvl.entry, dec)}`);
         drawHorizontalTargetLine(ctx, nowX, W - padRight, priceToY(lvl.tp1), '#10b981', `TP1 ${formatPrice(lvl.tp1, dec)}`);
-        drawHorizontalTargetLine(ctx, nowX, W - padRight, priceToY(lvl.tp2), '#34d399', `TP2 ${formatPrice(lvl.tp2, dec)}`);
         drawHorizontalTargetLine(ctx, nowX, W - padRight, priceToY(lvl.stopLoss), '#f43f5e', `SL ${formatPrice(lvl.stopLoss, dec)}`);
       }
 
-      drawSmoothLine(ctx, candles.map((c, i) => ({ x: indexToX(i), y: c.ema20 ? priceToY(c.ema20) : null })), '#22d3ee', 1.4);
-      drawSmoothLine(ctx, candles.map((c, i) => ({ x: indexToX(i), y: c.ema50 ? priceToY(c.ema50) : null })), '#fb923c', 1.4);
-
+      // 4. CANDLESTICKS
       const bodyW = Math.max(2.5, slotW * 0.66);
       candles.forEach((c, i) => {
-        const x = indexToX(i), color = c.close >= c.open ? '#22c55e' : '#ef4444';
+        const x = indexToX(i), color = c.close >= c.open ? '#10b981' : '#f43f5e';
         ctx.strokeStyle = color; ctx.lineWidth = 1.2;
         ctx.beginPath(); ctx.moveTo(x, priceToY(c.high)); ctx.lineTo(x, priceToY(c.low)); ctx.stroke();
         ctx.fillStyle = color;
@@ -1494,22 +1610,27 @@
         ctx.fillRect(x - bodyW / 2, Math.min(yO, yC), bodyW, Math.max(1.5, Math.abs(yC - yO)));
       });
 
-      markers.forEach(m => {
-        if (m.relIndex < 0 || m.relIndex >= candles.length) return;
-        const x = indexToX(m.relIndex), y = priceToY(m.price);
-        if (m.isBuy) drawSignalBadge(ctx, x, y + 16, m.type, '#eab308', '#090d16');
-        else drawSignalBadge(ctx, x, y - 16, m.type, '#db2777', '#ffffff');
-      });
+      // 5. BALON SINYAL "BUY" & "SELL" RANGE FILTER (PERSIS GAYA TRADINGVIEW SCREENSHOT)
+      if (state.showRfSignals) {
+        candles.forEach((c, i) => {
+          const x = indexToX(i);
+          if (c.rfBuy) {
+            drawSpeechBubbleSignal(ctx, x, priceToY(c.low) + 8, 'BUY', '#22c55e', '#ffffff', true);
+          }
+          if (c.rfSell) {
+            drawSpeechBubbleSignal(ctx, x, priceToY(c.high) - 8, 'SELL', '#f43f5e', '#ffffff', false);
+          }
+        });
+      }
 
+      // 6. KOTAK AKSI ENTRY & FUTURE PROJECTION WAVE
       const execType = data.executionType || data.signal, isBuy = data.signal === 'BUY';
       const entryPrice = lvl ? lvl.entry : data.price.live, entryY = priceToY(entryPrice);
       const entryLabel = `${execType} @${formatPrice(entryPrice, dec)}`;
-      if (isBuy) drawLargeEntryBox(ctx, nowX + 18, entryY + 20, entryLabel, '#1d4ed8', '#ffffff');
-      else drawLargeEntryBox(ctx, nowX + 18, entryY - 20, entryLabel, '#be123c', '#ffffff');
+      drawLargeEntryBox(ctx, nowX + 18, isBuy ? entryY + 20 : entryY - 20, entryLabel, isBuy ? '#1d4ed8' : '#be123c', '#ffffff');
 
       if (futurePath.length > 1) {
-        ctx.save(); ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.9;
-        ctx.shadowColor = 'rgba(250, 204, 21, 0.45)'; ctx.shadowBlur = 6;
+        ctx.save(); ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.8;
         ctx.beginPath();
         futurePath.forEach((pVal, fIdx) => {
           const x = indexToX((candles.length - 1) + fIdx), y = priceToY(pVal);
@@ -1522,12 +1643,23 @@
         ctx.restore();
       }
 
-      const livePrice = data.price.live, liveY = priceToY(livePrice);
-      ctx.fillStyle = isBuy ? '#16a34a' : '#dc2626';
-      ctx.fillRect(W - padRight + 2, liveY - 9, padRight - 4, 18);
-      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 10px "JetBrains Mono", monospace'; ctx.textAlign = 'left';
-      ctx.fillText(formatPrice(livePrice, dec), W - padRight + 6, liveY + 3);
+      // 7. TAG HARGA KANAN (GOLDEN WAVE BOUNDS + LIVE PRICE + COUNTDOWN TIMER SEPERTI SCREENSHOT)
+      const lastC = candles[candles.length - 1];
+      if (state.showGoldenWave && lastC) {
+        drawRightAxisTag(ctx, W - padRight, priceToY(lastC.gwUpper), formatPrice(lastC.gwUpper, dec), '#b45309');
+        drawRightAxisTag(ctx, W - padRight, priceToY(lastC.gwLower), formatPrice(lastC.gwLower, dec), '#92400e');
+      }
 
+      const livePrice = data.price.live, liveY = priceToY(livePrice);
+      const timerStr = getCandleCountdownString(data.timeframe);
+      ctx.fillStyle = isBuy ? '#16a34a' : '#dc2626';
+      ctx.fillRect(W - padRight + 2, liveY - 11, padRight - 4, 26);
+      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 10px "JetBrains Mono", monospace'; ctx.textAlign = 'left';
+      ctx.fillText(formatPrice(livePrice, dec), W - padRight + 6, liveY - 1);
+      ctx.font = '9px "JetBrains Mono", monospace'; ctx.fillStyle = '#fef08a';
+      ctx.fillText(timerStr, W - padRight + 6, liveY + 11);
+
+      // Crosshair
       if (crossX !== null && crossY !== null && crossX < W - padRight && crossY > padTop && crossY < H - padBottom) {
         ctx.save(); ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)'; ctx.setLineDash([3, 3]);
         ctx.beginPath(); ctx.moveTo(crossX, padTop); ctx.lineTo(crossX, H - padBottom);
@@ -1535,11 +1667,90 @@
       }
     }
 
+    /**
+     * Balon Sinyal "BUY" / "SELL" dengan Panah Segitiga Persis Seperti TradingView
+     */
+    function drawSpeechBubbleSignal(ctx, x, tipY, text, bgColor, textColor, isPointingUp) {
+      ctx.save();
+      ctx.font = 'bold 10px "Inter", sans-serif';
+      const padX = 7, boxH = 18, arrowH = 5;
+      const boxW = ctx.measureText(text).width + padX * 2;
+      const halfW = boxW / 2;
+
+      ctx.fillStyle = bgColor;
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+      ctx.shadowBlur = 4;
+
+      if (isPointingUp) {
+        // Segitiga menunjuk ke atas (ke ekor bawah candle)
+        const boxTop = tipY + arrowH;
+        ctx.beginPath();
+        ctx.moveTo(x, tipY);
+        ctx.lineTo(x + 4, boxTop);
+        ctx.lineTo(x + halfW, boxTop);
+        ctx.lineTo(x + halfW, boxTop + boxH);
+        ctx.lineTo(x - halfW, boxTop + boxH);
+        ctx.lineTo(x - halfW, boxTop);
+        ctx.lineTo(x - 4, boxTop);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = textColor;
+        ctx.textAlign = 'center';
+        ctx.fillText(text, x, boxTop + 12.5);
+      } else {
+        // Segitiga menunjuk ke bawah (ke puncak candle)
+        const boxBot = tipY - arrowH;
+        const boxTop = boxBot - boxH;
+        ctx.beginPath();
+        ctx.moveTo(x, tipY);
+        ctx.lineTo(x + 4, boxBot);
+        ctx.lineTo(x + halfW, boxBot);
+        ctx.lineTo(x + halfW, boxTop);
+        ctx.lineTo(x - halfW, boxTop);
+        ctx.lineTo(x - halfW, boxBot);
+        ctx.lineTo(x - 4, boxBot);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = textColor;
+        ctx.textAlign = 'center';
+        ctx.fillText(text, x, boxTop + 12.5);
+      }
+      ctx.restore();
+    }
+
+    function drawRightAxisTag(ctx, axisX, y, label, bgColor) {
+      ctx.save();
+      ctx.fillStyle = bgColor;
+      ctx.fillRect(axisX + 2, y - 8, 78, 16);
+      ctx.fillStyle = '#fef3c7';
+      ctx.font = 'bold 9.5px "JetBrains Mono", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText(label, axisX + 6, y + 3);
+      ctx.restore();
+    }
+
+    function getCandleCountdownString(timeframe) {
+      const secMap = { '5m': 300, '15m': 900, '30m': 1800, '1H': 3600 };
+      const periodSec = secMap[timeframe] || 900;
+      const nowSec = Math.floor(Date.now() / 1000);
+      const rem = periodSec - (nowSec % periodSec);
+      const m = String(Math.floor(rem / 60)).padStart(2, '0');
+      const s = String(rem % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
     function renderDashboardData(data) {
       const ind = data.indicators, price = data.price, dec = data.decimals || 2;
       const prob = data.probability || { bullish: 50, bearish: 50 };
       const liveVal = price.live || price.close;
       const deriv = data.derivatives || { priceChangePct: 0, oiChangePct: 0, quadrant: { label: '--', shortLabel: '--', badgeClass: '' } };
+      const gw = data.goldenWaveLatest || {};
+      const rf = data.rfLatest || {};
+      const pb = data.pullbackReminder || {};
 
       document.getElementById('chartTitleSymbol').textContent = data.symbol;
       document.getElementById('chartTitleTf').textContent = data.timeframe;
@@ -1552,20 +1763,27 @@
 
       // HUD Box
       document.getElementById('hudTfBadge').textContent = data.timeframe;
-      document.getElementById('hudOiQuadrant').textContent = deriv.quadrant.shortLabel;
-      document.getElementById('hudProbSplit').textContent = `${prob.bullish}% / ${prob.bearish}%`;
-      const takerEl = document.getElementById('hudTakerDelta');
-      takerEl.textContent = `${data.takerBuyPct}% Buy`;
-      takerEl.className = data.takerBuyPct >= 50 ? 'font-bold text-emerald-400' : 'font-bold text-rose-400';
+      const hudGwEl = document.getElementById('hudGwTrend');
+      hudGwEl.textContent = gw.isBull ? 'GOLD BULL WAVE' : 'RED BEAR WAVE';
+      hudGwEl.className = gw.isBull ? 'font-bold text-amber-300' : 'font-bold text-rose-400';
 
-      // MTF Radar (5m | 15m | 1H)
+      const hudRfEl = document.getElementById('hudRfLast');
+      hudRfEl.textContent = rf.lastType !== 'NONE' ? `${rf.lastType} (${rf.barsAgo}b ago)` : (rf.isBull ? 'BULL FILTER' : 'BEAR FILTER');
+      hudRfEl.className = (rf.lastType === 'BUY' || rf.isBull) ? 'font-bold text-emerald-400' : 'font-bold text-rose-400';
+      document.getElementById('hudOiQuadrant').textContent = deriv.quadrant.shortLabel;
+
+      // Pullback Reminder Card
+      const pbBox = document.getElementById('pullbackReminderBox');
+      pbBox.className = `mt-3 p-3 rounded-xl border ${pb.colorClass || 'bg-amber-500/10 border-amber-500/40'}`;
+      document.getElementById('pbZoneBadge').textContent = pb.badge || '--';
+      document.getElementById('pbReminderHeadline').textContent = pb.headline || '--';
+      document.getElementById('pbReminderDetail').textContent = pb.detail || '--';
+
+      // MTF Radar
       if (data.mtf) {
-        const el5 = document.getElementById('mtf5mBias');
-        el5.textContent = data.mtf.tf5m.label; el5.className = `text-xs ${data.mtf.tf5m.color}`;
-        const el15 = document.getElementById('mtf15mBias');
-        el15.textContent = data.mtf.tf15m.label; el15.className = `text-xs ${data.mtf.tf15m.color}`;
-        const el1h = document.getElementById('mtf1hBias');
-        el1h.textContent = data.mtf.tf1h.label; el1h.className = `text-xs ${data.mtf.tf1h.color}`;
+        const el5 = document.getElementById('mtf5mBias'); el5.textContent = data.mtf.tf5m.label; el5.className = `text-xs ${data.mtf.tf5m.color}`;
+        const el15 = document.getElementById('mtf15mBias'); el15.textContent = data.mtf.tf15m.label; el15.className = `text-xs ${data.mtf.tf15m.color}`;
+        const el1h = document.getElementById('mtf1hBias'); el1h.textContent = data.mtf.tf1h.label; el1h.className = `text-xs ${data.mtf.tf1h.color}`;
       }
 
       document.getElementById('bullProbText').textContent = `${prob.bullish}%`;
@@ -1575,19 +1793,18 @@
       const oiPill = document.getElementById('oiBadgePill');
       oiPill.textContent = deriv.quadrant.label;
       oiPill.className = `text-[10px] px-2 py-0.5 rounded font-bold ${deriv.quadrant.badgeClass}`;
-
       document.getElementById('setupTypeLabel').textContent = `Setup: ${data.setupType}`;
-      document.getElementById('validationNoteLabel').textContent = data.validationNote || '';
 
-      // 4 Bottom Metric Cards
-      document.getElementById('valEma20').textContent = formatPrice(ind.ema20, dec);
-      document.getElementById('valEma50').textContent = formatPrice(ind.ema50, dec);
-      document.getElementById('valEma200').textContent = formatPrice(ind.ema200, dec);
+      // 4 Bottom Cards
+      document.getElementById('valGwUpper').textContent = formatPrice(gw.upper, dec);
+      document.getElementById('valGwLower').textContent = formatPrice(gw.lower, dec);
+      document.getElementById('valGwPos').textContent = gw.isInside ? 'DI ZONA WAVE' : (liveVal > gw.upper ? 'DI ATAS WAVE' : 'DI BAWAH WAVE');
 
-      const rsiVal = Number(ind.rsi14);
-      document.getElementById('valRsi').textContent = rsiVal.toFixed(2);
-      document.getElementById('valTakerPct').textContent = `${data.takerBuyPct}%`;
-      document.getElementById('rsiProgressBar').style.width = `${Math.min(100, Math.max(0, rsiVal))}%`;
+      document.getElementById('valRfLine').textContent = formatPrice(rf.filt, dec);
+      const rfSigEl = document.getElementById('valRfSignal');
+      rfSigEl.textContent = rf.lastType !== 'NONE' ? rf.lastType : (rf.isBull ? 'BULLISH' : 'BEARISH');
+      rfSigEl.className = (rf.lastType === 'BUY' || rf.isBull) ? 'font-extrabold text-emerald-400' : 'font-extrabold text-rose-400';
+      document.getElementById('valRfBarsAgo').textContent = rf.lastType !== 'NONE' ? `${rf.barsAgo} candle lalu` : '--';
 
       const pDeltaEl = document.getElementById('valPriceDelta');
       pDeltaEl.textContent = `${deriv.priceChangePct >= 0 ? '+' : ''}${deriv.priceChangePct.toFixed(2)}%`;
@@ -1596,30 +1813,28 @@
       const oiDeltaEl = document.getElementById('valOiDelta');
       oiDeltaEl.textContent = `${deriv.oiChangePct >= 0 ? '+' : ''}${deriv.oiChangePct.toFixed(2)}%`;
       oiDeltaEl.className = deriv.oiChangePct >= 0 ? 'font-bold text-emerald-400' : 'font-bold text-rose-400';
-      document.getElementById('valRvol').textContent = `${ind.rvol || 1}x`;
+      document.getElementById('valTakerPct').textContent = `${data.takerBuyPct}%`;
 
+      document.getElementById('valRsi').textContent = Number(ind.rsi14).toFixed(2);
       document.getElementById('valAtr').textContent = formatPrice(ind.atr14, dec);
-      document.getElementById('valBbUpper').textContent = formatPrice(ind.bollingerBands.upper, dec);
-      document.getElementById('valBbLower').textContent = formatPrice(ind.bollingerBands.lower, dec);
+      document.getElementById('valEma200').textContent = formatPrice(ind.ema200, dec);
 
       // Action Signal Banner
       const execType = data.executionType || data.signal, isBuy = data.signal === 'BUY', isLimit = execType.endsWith('LIMIT');
       const heroBox = document.getElementById('signalHeroBox'), mainText = document.getElementById('signalMainText');
 
       if (isBuy) {
-        heroBox.className = 'my-3 p-3.5 rounded-xl border bg-emerald-500/15 border-emerald-500/45 flex items-center justify-between';
+        heroBox.className = 'my-2.5 p-3 rounded-xl border bg-emerald-500/15 border-emerald-500/45 flex items-center justify-between';
         mainText.textContent = execType;
         mainText.className = 'text-2xl font-mono font-extrabold text-emerald-400';
-        document.getElementById('executionModeSub').textContent = isLimit ? 'Antre Koreksi (Anti-Pucuk & MTF Guard)' : 'Konfirmasi Valid 5m+15m+1H';
-        document.getElementById('entryTypeLabel').textContent = isLimit ? 'BUY LIMIT (AREA PANTUL)' : 'BUY MARKET (SEKARANG)';
-        document.getElementById('entrySubLabel').textContent = isLimit ? 'Tunggu harga menyentuh zona ini' : 'Struktur & arus derivatif searah';
+        document.getElementById('executionModeSub').textContent = isLimit ? 'Antre Koreksi Golden Wave (0.5–0.618)' : 'Konfirmasi RF BUY + Golden Wave';
+        document.getElementById('entryTypeLabel').textContent = isLimit ? 'BUY LIMIT (GOLDEN WAVE)' : 'BUY MARKET (SEKARANG)';
       } else {
-        heroBox.className = 'my-3 p-3.5 rounded-xl border bg-rose-500/15 border-rose-500/45 flex items-center justify-between';
+        heroBox.className = 'my-2.5 p-3 rounded-xl border bg-rose-500/15 border-rose-500/45 flex items-center justify-between';
         mainText.textContent = execType;
         mainText.className = 'text-2xl font-mono font-extrabold text-rose-400';
-        document.getElementById('executionModeSub').textContent = isLimit ? 'Antre Pantulan Atas (Anti-Telat)' : 'Konfirmasi Valid 5m+15m+1H';
-        document.getElementById('entryTypeLabel').textContent = isLimit ? 'SELL LIMIT (AREA TOLAK)' : 'SELL MARKET (SEKARANG)';
-        document.getElementById('entrySubLabel').textContent = isLimit ? 'Tunggu harga naik ke zona ini' : 'Struktur & arus derivatif searah';
+        document.getElementById('executionModeSub').textContent = isLimit ? 'Antre Rebound Golden Wave (0.5–0.618)' : 'Konfirmasi RF SELL + Golden Wave';
+        document.getElementById('entryTypeLabel').textContent = isLimit ? 'SELL LIMIT (GOLDEN WAVE)' : 'SELL MARKET (SEKARANG)';
       }
       document.getElementById('confluenceSummaryText').textContent = data.marketBias;
 
@@ -1643,13 +1858,14 @@
     function renderScreenerTable() {
       const tbody = document.getElementById('screenerTableBody');
       const filtered = state.screenerData.filter(item => {
+        if (state.screenerFilter === 'PULLBACK') return item.goldenWaveLatest && item.goldenWaveLatest.isInside;
         if (state.screenerFilter === 'BULL') return item.signal === 'BUY';
         if (state.screenerFilter === 'BEAR') return item.signal === 'SELL';
         return true;
       });
 
       if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="8" class="py-6 text-center text-slate-500">Belum ada data pada filter ini.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-slate-500">Belum ada pair pada filter ini.</td></tr>`;
         return;
       }
 
@@ -1660,6 +1876,11 @@
           ? `<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold">${execType}</span>`
           : `<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 font-bold">${execType}</span>`;
 
+        const gw = item.goldenWaveLatest || {};
+        const gwBadge = gw.isInside
+          ? `<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold">🎯 IN GOLDEN WAVE</span>`
+          : `<span class="text-slate-300 text-[11px]">${gw.statusShort || '--'}</span>`;
+
         const q = item.derivatives ? item.derivatives.quadrant : { label: '--', badgeClass: '' };
         const oiHtml = `<span class="px-2 py-0.5 rounded text-[10px] font-bold ${q.badgeClass}">${q.label}</span>`;
         const lvl = item.riskManagement, liveP = item.price.live || item.price.close;
@@ -1667,7 +1888,8 @@
         return `
           <tr onclick="selectSymbol('${item.symbol}')" class="hover:bg-slate-800/60 cursor-pointer transition-colors">
             <td class="py-2.5 px-3 font-bold text-white">${item.symbol}</td>
-            <td class="py-2.5 px-3">${badgeHtml} <span class="text-[10px] text-slate-400 ml-1">${item.setupType}</span></td>
+            <td class="py-2.5 px-3">${badgeHtml}</td>
+            <td class="py-2.5 px-3">${gwBadge}</td>
             <td class="py-2.5 px-3">${oiHtml}</td>
             <td class="py-2.5 px-3 text-center"><span class="text-emerald-400 font-bold">▲${prob.bullish}%</span> / <span class="text-rose-400 font-bold">▼${prob.bearish}%</span></td>
             <td class="py-2.5 px-3 text-right text-slate-300">${formatPrice(liveP, dec)}</td>
@@ -1681,7 +1903,7 @@
 
     /**
      * ============================================================================
-     * FUNGSI BANTU INDIKATOR, SMC & CHART DRAWING
+     * FUNGSI BANTU INDIKATOR & TARGET STRUKTURAL
      * ============================================================================
      */
     function detectOrderBlocks(candles, atrArr, endIdx, decimals) {
@@ -1706,54 +1928,27 @@
       };
     }
 
-    function generateHistoricalChartSignals(candles, ema20, ema50, ema200, rsi14, startIdx, decimals) {
-      const markers = [];
-      let lastIdx = -5;
-      for (let i = Math.max(startIdx + 2, 202); i < candles.length - 1; i++) {
-        if (i - lastIdx < 4) continue;
-        const c = candles[i], prev = candles[i - 1], rsi = rsi14[i] || 50;
-        const bullCross = ema20[i - 1] <= ema50[i - 1] && ema20[i] > ema50[i];
-        const bullBounce = c.close > ema200[i] && c.low <= ema20[i] && c.close > c.open && prev.close < prev.open && rsi > 46;
-        if (bullCross || bullBounce) {
-          markers.push({ relIndex: i - startIdx, type: bullCross ? 'STRONG BUY' : 'BUY', price: roundTo(c.low, decimals), isBuy: true });
-          lastIdx = i; continue;
-        }
-        const bearCross = ema20[i - 1] >= ema50[i - 1] && ema20[i] < ema50[i];
-        const bearReject = c.close < ema200[i] && c.high >= ema20[i] && c.close < c.open && prev.close > prev.open && rsi < 54;
-        if (bearCross || bearReject) {
-          markers.push({ relIndex: i - startIdx, type: bearCross ? 'STRONG SELL' : 'SHORT', price: roundTo(c.high, decimals), isBuy: false });
-          lastIdx = i;
-        }
-      }
-      return markers;
-    }
-
     function generateFutureProjectionWave(livePrice, entryPrice, executionType, riskSetup, atr, decimals) {
       const points = [roundTo(livePrice, decimals)];
       const isUp = executionType.startsWith('BUY');
       const isLimit = executionType.endsWith('LIMIT');
-      const tp1 = riskSetup.tp1, tp2 = riskSetup.tp2, amp = atr * 0.30;
-      for (let s = 1; s <= 28; s++) {
-        const t = s / 28;
+      const tp1 = riskSetup.tp1, tp2 = riskSetup.tp2, amp = atr * 0.28;
+      for (let s = 1; s <= 24; s++) {
+        const t = s / 24;
         let baseTarget;
-        if (t <= 0.22) {
-          const p = t / 0.22;
-          const pivotPrice = isLimit ? entryPrice : (isUp ? livePrice - atr * 0.15 : livePrice + atr * 0.15);
+        if (t <= 0.25) {
+          const p = t / 0.25;
+          const pivotPrice = isLimit ? entryPrice : (isUp ? livePrice - atr * 0.12 : livePrice + atr * 0.12);
           baseTarget = livePrice + (pivotPrice - livePrice) * Math.sin(p * Math.PI * 0.5);
-        } else if (t <= 0.58) {
-          const p = (t - 0.22) / 0.36;
-          const startP = isLimit ? entryPrice : (isUp ? livePrice - atr * 0.15 : livePrice + atr * 0.15);
+        } else if (t <= 0.62) {
+          const p = (t - 0.25) / 0.37;
+          const startP = isLimit ? entryPrice : (isUp ? livePrice - atr * 0.12 : livePrice + atr * 0.12);
           baseTarget = startP + (tp1 - startP) * p;
-        } else if (t <= 0.74) {
-          const p = (t - 0.58) / 0.16;
-          const pullP = isUp ? (tp1 - atr * 0.35) : (tp1 + atr * 0.35);
-          baseTarget = tp1 + (pullP - tp1) * Math.sin(p * Math.PI * 0.5);
         } else {
-          const p = (t - 0.74) / 0.26;
-          const startP = isUp ? (tp1 - atr * 0.35) : (tp1 + atr * 0.35);
-          baseTarget = startP + (tp2 - startP) * p;
+          const p = (t - 0.62) / 0.38;
+          baseTarget = tp1 + (tp2 - tp1) * p;
         }
-        const microRipple = Math.sin(s * 1.45) * (amp * 0.28) + Math.cos(s * 0.7) * (amp * 0.15);
+        const microRipple = Math.sin(s * 1.4) * (amp * 0.25);
         points.push(roundTo(baseTarget + microRipple, decimals));
       }
       return points;
@@ -1802,16 +1997,6 @@
           tp3Label: majorLow ? 'Major Demand Zone' : 'Fib 1.618 Ext', atrRiskPoints: roundTo(risk, decimals)
         };
       }
-    }
-
-    function calculateSMA(values, period) {
-      const res = new Array(values.length).fill(null);
-      for (let i = period - 1; i < values.length; i++) {
-        let sum = 0;
-        for (let j = 0; j < period; j++) sum += values[i - j];
-        res[i] = sum / period;
-      }
-      return res;
     }
 
     function calculateEMA(values, period) {
@@ -1902,36 +2087,11 @@
       return res;
     }
 
-    function drawSmoothLine(ctx, pts, color, width) {
-      ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath();
-      let started = false;
-      pts.forEach(pt => {
-        if (pt.y === null || isNaN(pt.y)) return;
-        if (!started) { ctx.moveTo(pt.x, pt.y); started = true; } else ctx.lineTo(pt.x, pt.y);
-      });
-      ctx.stroke(); ctx.restore();
-    }
-
     function drawHorizontalTargetLine(ctx, x1, x2, y, color, label) {
       ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.setLineDash([4, 3]);
       ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2, y); ctx.stroke();
       ctx.setLineDash([]); ctx.fillStyle = color; ctx.font = 'bold 9px "JetBrains Mono", monospace'; ctx.textAlign = 'right';
       ctx.fillText(label, x2 - 4, y - 3); ctx.restore();
-    }
-
-    function drawCalloutTag(ctx, x, y, text, bgColor, borderColor) {
-      ctx.save(); ctx.font = 'bold 10px "JetBrains Mono", monospace';
-      const w = ctx.measureText(text).width + 12, h = 18, boxY = Math.max(6, y - h - 4);
-      ctx.fillStyle = bgColor; ctx.strokeStyle = borderColor; ctx.lineWidth = 1.2;
-      ctx.fillRect(x - w / 2, boxY, w, h); ctx.strokeRect(x - w / 2, boxY, w, h);
-      ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.fillText(text, x, boxY + 12); ctx.restore();
-    }
-
-    function drawSignalBadge(ctx, x, y, text, bg, fg) {
-      ctx.save(); ctx.font = 'bold 9px "JetBrains Mono", monospace';
-      const w = ctx.measureText(text).width + 8, h = 14;
-      ctx.fillStyle = bg; ctx.fillRect(x - w / 2, y - h / 2, w, h);
-      ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.fillText(text, x, y + 3); ctx.restore();
     }
 
     function drawLargeEntryBox(ctx, x, y, text, bg, fg) {
@@ -1947,8 +2107,8 @@
       document.getElementById('hovH').textContent = formatPrice(c.high, dec);
       document.getElementById('hovL').textContent = formatPrice(c.low, dec);
       document.getElementById('hovC').textContent = formatPrice(c.close, dec);
-      document.getElementById('hovE20').textContent = formatPrice(c.ema20, dec);
-      document.getElementById('hovE50').textContent = formatPrice(c.ema50, dec);
+      document.getElementById('hovGw').textContent = `${formatPrice(c.gwLower, dec)}–${formatPrice(c.gwUpper, dec)}`;
+      document.getElementById('hovRf').textContent = formatPrice(c.rfFilt, dec);
     }
 
     function renderTradingViewChart(symbol, timeframe) {
@@ -1989,11 +2149,11 @@
     function copySignalToClipboard() {
       if (!state.latestData) return;
       const d = state.latestData, prob = d.probability || { bullish: 50, bearish: 50 };
-      const qLabel = d.derivatives ? d.derivatives.quadrant.label : '--';
+      const gw = d.goldenWaveLatest || {};
       const text = [
-        `📊 QUANTPULSE MTF+OI — #${d.symbol} (${d.timeframe})`,
+        `📊 QUANTPULSE GOLDEN WAVE — #${d.symbol} (${d.timeframe})`,
         `Probabilitas: Naik ${prob.bullish}% | Turun ${prob.bearish}%`,
-        `Derivatives : ${qLabel}`,
+        `Golden Wave : ${formatPrice(gw.lower, d.decimals)} – ${formatPrice(gw.upper, d.decimals)}`,
         `Aksi  : ${d.executionType} (${d.setupType})`,
         `Entry : ${document.getElementById('levelEntry').textContent}`,
         `SL    : ${document.getElementById('levelSl').textContent}`,
@@ -2015,7 +2175,7 @@
         if (!state.autoRefresh) return;
         state.countdown -= 1;
         if (state.countdown <= 0) {
-          state.countdown = 12;
+          state.countdown = 10;
           refreshAllData();
         }
         document.getElementById('countdownText').textContent = `${state.countdown}s`;
@@ -2024,8 +2184,8 @@
 
     function resetCountdown() {
       if (state.autoRefresh) {
-        state.countdown = 12;
-        document.getElementById('countdownText').textContent = '12s';
+        state.countdown = 10;
+        document.getElementById('countdownText').textContent = '10s';
       }
     }
 
