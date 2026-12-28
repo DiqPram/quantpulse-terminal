@@ -1,4 +1,3 @@
-@@ -1,950 +1,458 @@
 /**
  * quantpulse-bridge.js v2.4 — Integrasi Sinkron QuantPulse Terminal <-> Bot GAS v2.4
  * Pasangan wajib: kode.gs v2.4 + QuantPulseBridge.gs v2.4
