@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="orion-screener.css?v=1">
   <script src="https://s3.tradingview.com/tv.js"></script>
   <script>
     tailwind.config = {
@@ -460,7 +461,7 @@
         </div>
       </div>
     </section>
-
+<section id="qp-orion-screener"></section>
     <!-- CRYPTO DERIVATIVES VISUAL SCREENER -->
     <section class="glass-panel rounded-xl p-4 sm:p-5">
       <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-3">
@@ -2300,5 +2301,14 @@
     function formatPrice(val, decimals = 2) { if (val === null || isNaN(val)) return '--'; return Number(val).toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }); }
   </script>
   <script src="quantpulse-bridge.js?v=2.4"></script>
+  <script src="orion-screener.js?v=1"></script>
+<script>
+  window.addEventListener('qp:selectSymbol', (e) => {
+    const sym = e.detail.symbol;
+    // Sambungkan ke fungsi ganti pair existing di index.html Anda, misal:
+    // if (typeof changeSymbol === 'function') changeSymbol(sym);
+    console.log('Load chart:', sym);
+  });
+</script>
 </body>
 </html>
