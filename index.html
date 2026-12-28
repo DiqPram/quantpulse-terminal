@@ -2012,6 +2012,6 @@
     function roundTo(num, dec) { if (num === null || isNaN(num)) return null; const f = Math.pow(10, dec); return Math.round(num * f) / f; }
     function formatPrice(val, decimals = 2) { if (val === null || isNaN(val)) return '--'; return Number(val).toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }); }
   </script>
-  <script src="quantpulse-bridge.js"></script>
+  <script src="quantpulse-bridge.js?v=2.4"></script>
 </body>
 </html>
