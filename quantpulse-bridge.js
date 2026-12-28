@@ -1,392 +1,950 @@
 /**
- * quantpulse-bridge.js
- * Menghubungkan QuantPulse Terminal (GitHub Pages) <-> Bot Alert GAS & Telegram
- * - Aman untuk repo publik: URL Web App & Bridge Key disimpan di localStorage browser saja
- * - Mendukung Deep Link dari Telegram: ?symbol=SAHARAUSDT&tf=5m
- * - Auto-pin koin & auto-push lonjakan cepat (>1.5%) saat tab browser terbuka
+ * quantpulse-bridge.js v2.4 — Integrasi Sinkron QuantPulse Terminal <-> Bot GAS v2.4
+ * Pasangan wajib: kode.gs v2.4 + QuantPulseBridge.gs v2.4
+ *
+ * Fitur & Perbaikan v2.4:
+ *  1. Hapus DOM scraping — baca angka numerik langsung dari state.latestData (fix insiden XAUUSD 616.54 / SL 0.56)
+ *  2. Normalisasi source XAUUSD ([PROXY PAXGUSDT]) agar evaluateOpenSignals() di kode.gs pakai feed yang sama
+ *  3. CORS-safe POST (text/plain;charset=utf-8) + redirect:'follow' + timeout AbortController + deteksi respons non-JSON
+ *  4. Deep-link ?symbol=...&tf=... dari tombol Telegram agar langsung membuka pair & timeframe yang sama
+ *  5. Validasi pra-kirim (sisi BUY/SELL, SL%, RR1, range XAUUSD, weekend guard XAUUSD) + fallback check_now server
+ *  6. Panel Bot Sync: Pin/Unpin 24/7, Sync Watchlist, Cek Sinyal Server (Web vs GAS side-by-side), Stats WinRate, Fast Spike
  */
 (function () {
-  const LS_KEY = 'qp_gas_bridge_v1';
-  const LS_SPIKE = 'qp_last_spike_v1';
+  'use strict';
 
-  const defaultCfg = {
-    gasUrl: '',
-    bridgeKey: '',
-    autoPinOnOpen: true,
-    autoSpikeAlert: true,
-    spikeThresholdPct: 1.5
+  const BRIDGE_VERSION = '2.4';
+  const LS = {
+    URL: 'QP_BRIDGE_URL',
+    KEY: 'QP_BRIDGE_KEY',
+    PINNED: 'QP_PINNED_LOCAL',
+    AUTO_SPIKE: 'QP_FAST_SPIKE_ENABLED',
+    SPIKE_PCT_ALT: 'QP_SPIKE_PCT_ALT',
+    SPIKE_CDS: 'QP_SPIKE_CDS'
   };
 
-  function loadCfg() {
+  const CORE_SYMBOLS = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XAUUSD'];
+  const MAJOR_SYMBOLS = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT'];
+  const VALID_TFS = ['5m', '15m', '30m', '1H'];
+  const SPIKE_COOLDOWN_MS = 15 * 60 * 1000;
+
+  let pinnedList = loadJson(LS.PINNED, []);
+  let lastRenderSig = '';
+  let hasBaselineData = false;
+  let toastTimer = null;
+  let serverVersion = '';
+  let lastCheckSummary = null;
+
+  // ============================================================
+  // 1. HELPER UMUM & VALIDASI
+  // ============================================================
+
+  function loadJson(key, fallback) {
     try {
-      return Object.assign({}, defaultCfg, JSON.parse(localStorage.getItem(LS_KEY) || '{}'));
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
     } catch (e) {
-      return Object.assign({}, defaultCfg);
+      return fallback;
     }
   }
 
-  function saveCfg(cfg) {
-    localStorage.setItem(LS_KEY, JSON.stringify(cfg));
+  function saveJson(key, val) {
+    try {
+      localStorage.setItem(key, JSON.stringify(val));
+    } catch (e) {}
   }
 
-  function normalizeSymbol(raw) {
-    const s = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  function getConfig() {
+    return {
+      url: (localStorage.getItem(LS.URL) || '').trim(),
+      key: (localStorage.getItem(LS.KEY) || '').trim(),
+      autoSpike: localStorage.getItem(LS.AUTO_SPIKE) === '1',
+      spikePctAlt: Math.max(0.4, Math.min(20, parseFloat(localStorage.getItem(LS.SPIKE_PCT_ALT) || '1.2') || 1.2))
+    };
+  }
+
+  function isConfigured() {
+    const cfg = getConfig();
+    return cfg.url.startsWith('https://script.google.com/') && cfg.key.length >= 8;
+  }
+
+  function esc(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function normalizeSym(sym) {
+    const s = String(sym || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (!s) return '';
     if (s === 'XAUUSD' || s === 'GOLD') return 'XAUUSD';
-    if (s.endsWith('USDT') && s.length >= 6) return s;
+    if (s.endsWith('USDT') && s.length >= 6 && s.length <= 16) return s;
     if (/^[A-Z0-9]{2,10}$/.test(s)) return s + 'USDT';
     return '';
   }
 
-  function findSymbolInput() {
-    const inputs = Array.from(document.querySelectorAll('input[type="text"], input:not([type])'));
-    for (const el of inputs) {
-      const val = String(el.value || '').trim().toUpperCase();
-      const ph = String(el.placeholder || '').toUpperCase();
-      if (/^[A-Z0-9]{2,15}(USDT|USD)$/.test(val) || ph.includes('USDT') || ph.includes('BTC')) {
-        return el;
-      }
+  function normalizeFeedSource(symbol, rawSource) {
+    const src = String(rawSource || '').trim();
+    if (symbol === 'XAUUSD') {
+      if (!src) return 'Yahoo GC=F (QuantPulse)';
+      if (/twelvedata|yahoo|gc=f|paxg/i.test(src)) return src;
+      // index.html fallback ke PAXGUSDT saat tidak ada TwelveData key
+      return src + ' [PROXY PAXGUSDT]';
     }
-    return null;
+    return src || 'Bybit Perp';
   }
 
-  function getActiveSymbol() {
-    const el = findSymbolInput();
-    if (el && el.value) {
-      const s = normalizeSymbol(el.value);
-      if (s) return s;
+  function isXauMarketOpenClient(nowMs) {
+    const d = new Date(nowMs || Date.now());
+    const utcDay = d.getUTCDay();
+    const utcMin = d.getUTCHours() * 60 + d.getUTCMinutes();
+    if (utcDay === 6) return false;
+    if (utcDay === 5 && utcMin >= 21 * 60 + 45) return false;
+    if (utcDay === 0 && utcMin < 23 * 60) return false;
+    return true;
+  }
+
+  function num(v) {
+    if (typeof v === 'number') return Number.isFinite(v) ? v : NaN;
+    if (typeof v === 'string') {
+      const cleaned = v.replace(/,/g, '').trim();
+      const n = Number(cleaned);
+      return Number.isFinite(n) ? n : NaN;
     }
-    const qs = new URLSearchParams(location.search).get('symbol');
-    if (qs) return normalizeSymbol(qs);
-    const m = document.body.innerText.match(/\b([A-Z0-9]{2,12}USDT|XAUUSD)\b/);
-    return m ? m[1] : 'BTCUSDT';
+    return NaN;
   }
 
-  function getActiveTf() {
-    const btns = Array.from(document.querySelectorAll('button'));
-    for (const b of btns) {
-      const txt = b.textContent.trim();
-      if (/^(5m|15m|30m|1H)$/i.test(txt)) {
-        const cls = (b.className || '').toLowerCase();
-        const styleBg = getComputedStyle(b).backgroundColor || '';
-        if (cls.includes('active') || cls.includes('selected') || cls.includes('teal') || cls.includes('cyan') ||
-            styleBg.includes('0, 18') || styleBg.includes('0, 21') || styleBg.includes('20, 184') || styleBg.includes('6, 182')) {
-          return txt === '1h' ? '1H' : txt;
-        }
-      }
+  function fmtP(val, dec) {
+    if (!Number.isFinite(val)) return '--';
+    const d = Number.isFinite(dec)
+      ? dec
+      : (typeof getDynamicDecimals === 'function' ? getDynamicDecimals(val) : 2);
+    return typeof formatPrice === 'function'
+      ? formatPrice(val, d)
+      : val.toFixed(d);
+  }
+
+  function getAppState() {
+    try {
+      return typeof state !== 'undefined' ? state : null;
+    } catch (e) {
+      return null;
     }
-    return new URLSearchParams(location.search).get('tf') || '15m';
   }
 
-  function applyDeepLink() {
-    const qs = new URLSearchParams(location.search);
-    const sym = normalizeSymbol(qs.get('symbol'));
-    const tf = qs.get('tf');
-    if (!sym && !tf) return;
-
-    let tries = 0;
-    const timer = setInterval(() => {
-      tries++;
-      let ok = false;
-      if (sym) {
-        const input = findSymbolInput();
-        if (input) {
-          input.value = sym;
-          input.dispatchEvent(new Event('input', { bubbles: true }));
-          input.dispatchEvent(new Event('change', { bubbles: true }));
-          const goBtn = Array.from(document.querySelectorAll('button'))
-            .find((b) => /^go$/i.test(b.textContent.trim()));
-          if (goBtn) goBtn.click();
-          ok = true;
-        }
-      }
-      if (tf) {
-        const tfBtn = Array.from(document.querySelectorAll('button'))
-          .find((b) => b.textContent.trim().toLowerCase() === tf.toLowerCase());
-        if (tfBtn) tfBtn.click();
-      }
-      if (ok || tries >= 8) clearInterval(timer);
-    }, 450);
+  function tfMsOf(tf) {
+    return { '5m': 300000, '15m': 900000, '30m': 1800000, '1H': 3600000 }[tf] || 900000;
   }
 
-  // Gunakan text/plain agar bebas CORS preflight OPTIONS di GitHub Pages -> GAS
-  async function gasPost(payload) {
-    const cfg = loadCfg();
-    if (!cfg.gasUrl || !cfg.bridgeKey) throw new Error('Isi GAS Web App URL & Bridge Key terlebih dahulu.');
-    const res = await fetch(cfg.gasUrl.trim(), {
+  function showToast(msg, tone) {
+    let el = document.getElementById('qpToast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'qpToast';
+      el.className = 'fixed bottom-4 right-4 z-[80] max-w-sm px-3.5 py-2.5 rounded-xl border text-xs font-mono shadow-2xl transition-opacity duration-200 pointer-events-none';
+      document.body.appendChild(el);
+    }
+    const styles = {
+      ok: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
+      warn: 'bg-amber-950/95 border-amber-500/50 text-amber-200',
+      err: 'bg-rose-950/95 border-rose-500/50 text-rose-200',
+      info: 'bg-slate-900/95 border-cyan-500/50 text-cyan-200'
+    };
+    el.className = 'fixed bottom-4 right-4 z-[80] max-w-sm px-3.5 py-2.5 rounded-xl border text-xs font-mono shadow-2xl transition-opacity duration-200 ' + (styles[tone] || styles.info);
+    el.textContent = msg;
+    el.style.opacity = '1';
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.style.opacity = '0'; }, 4200);
+  }
+
+  // ============================================================
+  // 2. HTTP CLIENT CORS-SAFE KE GOOGLE APPS SCRIPT
+  // ============================================================
+
+  async function parseGasResponse(res) {
+    const text = await res.text();
+    let json = null;
+    try {
+      json = JSON.parse(text);
+    } catch (e) {
+      throw new Error('Respons GAS bukan JSON (cek Deploy Web App: Execute as "Me", Access "Anyone").');
+    }
+    if (!res.ok) {
+      throw new Error(json && json.error ? json.error : ('HTTP ' + res.status));
+    }
+    return json;
+  }
+
+  async function fetchWithAbort(url, options, timeoutMs) {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), timeoutMs || 15000);
+    try {
+      return await fetch(url, Object.assign({}, options, { signal: ctrl.signal, redirect: 'follow' }));
+    } finally {
+      clearTimeout(t);
+    }
+  }
+
+  async function gasGet(action, extraParams, skipKeyCheck) {
+    const cfg = getConfig();
+    if (!cfg.url.startsWith('https://script.google.com/')) {
+      throw new Error('Web App URL belum valid (harus diawali https://script.google.com/).');
+    }
+    if (!skipKeyCheck && cfg.key.length < 8) {
+      throw new Error('Bridge Key belum diisi.');
+    }
+    const qs = new URLSearchParams(Object.assign({ action: action }, skipKeyCheck ? {} : { key: cfg.key }, extraParams || {}));
+    const sep = cfg.url.indexOf('?') === -1 ? '?' : '&';
+    const res = await fetchWithAbort(cfg.url + sep + qs.toString(), { method: 'GET' }, 15000);
+    return parseGasResponse(res);
+  }
+
+  async function gasPost(action, body) {
+    const cfg = getConfig();
+    if (!cfg.url.startsWith('https://script.google.com/')) {
+      throw new Error('Web App URL belum valid.');
+    }
+    if (cfg.key.length < 8) {
+      throw new Error('Bridge Key belum diisi.');
+    }
+    // WAJIB text/plain agar browser tidak mengirim OPTIONS preflight ke GAS
+    const res = await fetchWithAbort(cfg.url, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(Object.assign({ key: cfg.bridgeKey.trim() }, payload))
-    });
-    return res.json();
+      body: JSON.stringify(Object.assign({}, body || {}, { action: action, key: cfg.key }))
+    }, 18000);
+    return parseGasResponse(res);
   }
 
-  async function gasGet(params) {
-    const cfg = loadCfg();
-    if (!cfg.gasUrl || !cfg.bridgeKey) throw new Error('Isi GAS Web App URL & Bridge Key terlebih dahulu.');
-    const q = new URLSearchParams(Object.assign({ key: cfg.bridgeKey.trim() }, params));
-    const sep = cfg.gasUrl.includes('?') ? '&' : '?';
-    const res = await fetch(cfg.gasUrl.trim() + sep + q.toString());
-    return res.json();
-  }
+  // ============================================================
+  // 3. BUILDER PAYLOAD NUMERIK MURNI DARI state.latestData
+  // ============================================================
 
-  function extractVisibleSignal() {
-    const txt = document.body.innerText || '';
-    const num = (re) => {
-      const m = txt.match(re);
-      if (!m) return 0;
-      const v = parseFloat(String(m[1]).replace(/,/g, ''));
-      return isFinite(v) ? v : 0;
-    };
-    const symbol = getActiveSymbol();
-    const tf = getActiveTf();
-    const isSell = /SELL LIMIT|STRONG BEARISH/i.test(txt) && !/BUY LIMIT\s*\(/i.test(txt);
-    const direction = isSell ? 'SELL' : 'BUY';
-    const execType = /(BUY|SELL)\s+LIMIT/i.test(txt) ? 'LIMIT' : 'NOW';
-    const entry = num(/(?:BUY|SELL)\s+LIMIT\s*\([^)]*\)[\s\S]{0,60}?([0-9]+\.[0-9]+)/i);
-    const sl = num(/STOP LOSS[\s\S]{0,60}?([0-9]+\.[0-9]+)/i);
-    const tp1 = num(/TAKE PROFIT 1[\s\S]{0,45}?([0-9]+\.[0-9]+)/i);
-    const tp2 = num(/TAKE PROFIT 2[\s\S]{0,45}?([0-9]+\.[0-9]+)/i);
-    const tp3 = num(/TAKE PROFIT 3[\s\S]{0,45}?([0-9]+\.[0-9]+)/i);
-    const priceDelta = num(/Price\s*Δ[:\s]*([+-]?[0-9]+\.[0-9]+)\s*%/i);
-    const oiDelta = num(/OI\s*Δ[:\s]*([+-]?[0-9]+\.[0-9]+)\s*%/i);
-    const flowMatch = txt.match(/\b(LONGS ENTERING|SHORTS ENTERING|SHORTS COVERING|LONGS CLOSING)\b/i);
-    const rfMatch = txt.match(/Range Filter[\s\S]{0,60}?Sinyal[:\s]*(BUY|SELL)/i);
+  function buildAlertPayloadFromState() {
+    const st = getAppState();
+    const d = st && st.latestData;
+    if (!d || !d.riskManagement) {
+      return { ok: false, error: 'Data analisis belum siap. Tunggu chart selesai dimuat.' };
+    }
 
-    return {
-      symbol,
-      tf,
-      direction,
-      execType,
-      entry,
-      sl,
-      tp1,
-      tp2,
-      tp3,
-      priceDelta,
-      oiDelta,
-      oiFlow: flowMatch ? flowMatch[1].toUpperCase() : '',
-      rangeFilter: rfMatch ? rfMatch[1].toUpperCase() : ''
-    };
-  }
+    const sym = normalizeSym(d.symbol);
+    const tf = VALID_TFS.includes(d.timeframe) ? d.timeframe : '15m';
+    const dir = String(d.signal || '').toUpperCase().indexOf('SELL') !== -1 ? 'SELL' : 'BUY';
+    const execType = String(d.executionType || '').toUpperCase().indexOf('LIMIT') !== -1 ? 'LIMIT' : 'NOW';
+    const rm = d.riskManagement;
 
-  // Pantau pergerakan cepat pada tab aktif (jika harga melonjak >= threshold % dari baseline)
-  let baselineMap = {};
-  let lastSeenSym = '';
+    const entry = num(rm.entry);
+    const sl = num(rm.stopLoss);
+    const tp1 = num(rm.tp1);
+    const tp2 = num(rm.tp2);
+    const tp3 = num(rm.tp3);
+    const livePrice = num(d.price && (d.price.live || d.price.close));
 
-  function startLiveMonitor() {
-    setInterval(async () => {
-      const cfg = loadCfg();
-      if (!cfg.gasUrl || !cfg.bridgeKey) return;
-      const sym = getActiveSymbol();
-      if (!sym) return;
+    const check = validateTradePlan(sym, dir, entry, sl, tp1, tp2, tp3);
+    if (!check.ok) {
+      return { ok: false, error: check.error, canFallbackServer: true, sym: sym, tf: tf };
+    }
 
-      // Auto-pin ketika user mengganti pair (mis. buka SAHARAUSDT)
-      if (sym !== lastSeenSym) {
-        lastSeenSym = sym;
-        if (cfg.autoPinOnOpen && !['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XAUUSD'].includes(sym)) {
-          gasPost({ action: 'pin_symbol', symbol: sym }).catch(() => {});
-        }
-      }
-
-      if (!cfg.autoSpikeAlert) return;
-      const txt = document.body.innerText || '';
-      const pm = txt.match(new RegExp(sym + '\\s+(?:5m|15m|30m|1H)\\s+([0-9]+\\.[0-9]+)', 'i'));
-      if (!pm) return;
-      const price = parseFloat(pm[1]);
-      if (!isFinite(price) || price <= 0) return;
-
-      const base = baselineMap[sym];
-      const now = Date.now();
-      if (!base || now - base.ts > 300000) {
-        baselineMap[sym] = { price, ts: now };
-        return;
-      }
-
-      const chgPct = ((price - base.price) / base.price) * 100;
-      if (Math.abs(chgPct) >= Number(cfg.spikeThresholdPct || 1.5)) {
-        const lastSent = JSON.parse(localStorage.getItem(LS_SPIKE) || '{}');
-        const dir = chgPct > 0 ? 'UP' : 'DOWN';
-        const key = sym + '_' + dir;
-        if (lastSent[key] && now - lastSent[key] < 900000) return; // 15 menit cooldown lokal
-
-        const sig = extractVisibleSignal();
-        baselineMap[sym] = { price, ts: now };
-        try {
-          const out = await gasPost({
-            action: 'fast_spike',
-            symbol: sym,
-            tf: getActiveTf(),
-            direction: dir,
-            changePct: chgPct,
-            price,
-            oiDelta: sig.oiDelta ? (sig.oiDelta >= 0 ? '+' : '') + sig.oiDelta + '%' : '',
-            oiLabel: sig.oiFlow,
-            rangeFilter: sig.rangeFilter
-          });
-          if (out && out.ok) {
-            lastSent[key] = now;
-            localStorage.setItem(LS_SPIKE, JSON.stringify(lastSent));
-          }
-        } catch (e) {}
-      }
-    }, 15000);
-  }
-
-  function injectUI() {
-    const pill = document.createElement('button');
-    pill.id = 'qp-bot-sync-pill';
-    pill.innerHTML = '⚡ Bot Sync';
-    pill.style.cssText =
-      'position:fixed;bottom:14px;right:14px;z-index:9999;background:#0d1a24;color:#00d4aa;' +
-      'border:1px solid #00d4aa;border-radius:999px;padding:7px 14px;font:600 12px/1 system-ui,sans-serif;' +
-      'cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.45);';
-    document.body.appendChild(pill);
-
-    const modal = document.createElement('div');
-    modal.id = 'qp-bot-sync-modal';
-    modal.style.cssText =
-      'display:none;position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.65);' +
-      'align-items:center;justify-content:center;padding:16px;';
-    modal.innerHTML = `
-      <div style="width:100%;max-width:420px;background:#0c141d;color:#e2e8f0;border:1px solid #1e3346;border-radius:12px;padding:18px;font-family:system-ui,sans-serif;box-shadow:0 20px 50px rgba(0,0,0,.6);">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-          <div style="font-weight:700;font-size:14px;color:#00d4aa;">⚡ QuantPulse ↔ Telegram Bot GAS</div>
-          <button id="qp-close-modal" style="background:none;border:none;color:#94a3b8;font-size:18px;cursor:pointer;">✕</button>
-        </div>
-
-        <label style="font-size:11px;color:#94a3b8;">GAS Web App URL (/exec)</label>
-        <input id="qp-gas-url" type="text" placeholder="https://script.google.com/macros/s/.../exec"
-          style="width:100%;box-sizing:border-box;margin:4px 0 10px;padding:8px;border-radius:6px;border:1px solid #263d52;background:#070d14;color:#f8fafc;font-size:12px;" />
-
-        <label style="font-size:11px;color:#94a3b8;">Bridge Key (dari fungsi setupBridgeSecret)</label>
-        <input id="qp-gas-key" type="password" placeholder="Masukkan Bridge Key"
-          style="width:100%;box-sizing:border-box;margin:4px 0 10px;padding:8px;border-radius:6px;border:1px solid #263d52;background:#070d14;color:#f8fafc;font-size:12px;" />
-
-        <div style="display:flex;gap:12px;font-size:11px;margin-bottom:10px;flex-wrap:wrap;">
-          <label><input id="qp-autopin" type="checkbox" /> Auto-pin koin dibuka</label>
-          <label><input id="qp-autospike" type="checkbox" /> Auto-push spike &ge;
-            <input id="qp-spikepct" type="number" step="0.1" min="0.5" max="15" style="width:44px;background:#070d14;color:#f8fafc;border:1px solid #263d52;border-radius:4px;padding:1px 4px;font-size:11px;" />%
-          </label>
-        </div>
-
-        <button id="qp-save-btn" style="width:100%;padding:8px;border:none;border-radius:6px;background:#00d4aa;color:#052e27;font-weight:700;cursor:pointer;margin-bottom:10px;">
-          Simpan &amp; Tes Koneksi
-        </button>
-
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
-          <button id="qp-pin-now" style="padding:8px;border-radius:6px;border:1px solid #263d52;background:#112233;color:#e2e8f0;font-size:12px;cursor:pointer;">
-            📌 Pin <span id="qp-cur-sym-a"></span>
-          </button>
-          <button id="qp-send-now" style="padding:8px;border-radius:6px;border:1px solid #0ea5e9;background:#0c2d48;color:#7dd3fc;font-size:12px;cursor:pointer;">
-            📤 Kirim ke TG
-          </button>
-        </div>
-
-        <div id="qp-status" style="font-size:11px;color:#94a3b8;min-height:18px;margin-bottom:8px;"></div>
-        <div id="qp-stats-box" style="font-size:11px;background:#070d14;border:1px solid #1e3346;border-radius:6px;padding:8px;margin-bottom:8px;display:none;"></div>
-        <div style="font-size:11px;color:#94a3b8;margin-bottom:4px;">Pinned Watchlist 24/7 di Bot GAS:</div>
-        <div id="qp-pinned-list" style="display:flex;flex-wrap:wrap;gap:6px;font-size:11px;"></div>
-      </div>`;
-    document.body.appendChild(modal);
-
-    const statusEl = modal.querySelector('#qp-status');
-    const statsEl = modal.querySelector('#qp-stats-box');
-    const pinEl = modal.querySelector('#qp-pinned-list');
-
-    async function refreshPanel() {
-      const sym = getActiveSymbol();
-      modal.querySelector('#qp-cur-sym-a').textContent = sym;
-      const cfg = loadCfg();
-      if (!cfg.gasUrl || !cfg.bridgeKey) return;
-      try {
-        const [wl, st] = await Promise.all([
-          gasGet({ action: 'watchlist' }),
-          gasGet({ action: 'stats' })
-        ]);
-        pinEl.innerHTML = '';
-        if (wl.ok && Array.isArray(wl.pinned) && wl.pinned.length) {
-          wl.pinned.forEach((it) => {
-            const chip = document.createElement('span');
-            chip.style.cssText = 'background:#172a3a;border:1px solid #2b4b63;border-radius:999px;padding:3px 8px;display:inline-flex;gap:5px;align-items:center;';
-            chip.innerHTML = `<span>${it.symbol}</span><button data-sym="${it.symbol}" style="background:none;border:none;color:#f87171;cursor:pointer;padding:0;font-size:11px;">✕</button>`;
-            chip.querySelector('button').onclick = async () => {
-              await gasPost({ action: 'unpin_symbol', symbol: it.symbol });
-              refreshPanel();
-            };
-            pinEl.appendChild(chip);
-          });
-        } else {
-          pinEl.innerHTML = '<span style="color:#64748b;">Belum ada altcoin yang di-pin (4 core tetap aktif 24/7).</span>';
-        }
-        if (st.ok && st.stats && !st.stats.error) {
-          statsEl.style.display = 'block';
-          statsEl.innerHTML = `📊 Win Rate: <b>${st.stats.winRate}</b> • Total: ${st.stats.totalSignals} • R: <b>${st.stats.totalR}</b> • PnL: <b>${st.stats.netPnl}</b>` +
-            (st.stats.sheetUrl ? ` — <a href="${st.stats.sheetUrl}" target="_blank" style="color:#00d4aa;">Sheets</a>` : '');
-        }
-      } catch (e) {
-        statusEl.textContent = '❌ Gagal sync: ' + e.message;
+    // Cek umur candle agar tidak mengirim sinyal basi
+    if (d.candleTimeISO) {
+      const cOpenMs = Date.parse(d.candleTimeISO);
+      if (Number.isFinite(cOpenMs) && Date.now() - cOpenMs > tfMsOf(tf) * 3 && sym !== 'XAUUSD') {
+        return { ok: false, error: 'Data candle web sudah stale (>3 candle). Refresh dulu.', canFallbackServer: true, sym: sym, tf: tf };
       }
     }
 
-    pill.onclick = () => {
-      const cfg = loadCfg();
-      modal.querySelector('#qp-gas-url').value = cfg.gasUrl;
-      modal.querySelector('#qp-gas-key').value = cfg.bridgeKey;
-      modal.querySelector('#qp-autopin').checked = cfg.autoPinOnOpen;
-      modal.querySelector('#qp-autospike').checked = cfg.autoSpikeAlert;
-      modal.querySelector('#qp-spikepct').value = cfg.spikeThresholdPct;
-      modal.style.display = 'flex';
-      refreshPanel();
-    };
-    modal.querySelector('#qp-close-modal').onclick = () => { modal.style.display = 'none'; };
+    const gw = d.goldenWaveLatest || null;
+    const rf = d.rfLatest || null;
+    const ob = d.obFinder || null;
+    const deriv = d.derivatives || null;
+    const mtf = d.mtf || null;
+    const prob = d.probability || null;
 
-    modal.querySelector('#qp-save-btn').onclick = async () => {
-      const cfg = {
-        gasUrl: modal.querySelector('#qp-gas-url').value.trim(),
-        bridgeKey: modal.querySelector('#qp-gas-key').value.trim(),
-        autoPinOnOpen: modal.querySelector('#qp-autopin').checked,
-        autoSpikeAlert: modal.querySelector('#qp-autospike').checked,
-        spikeThresholdPct: parseFloat(modal.querySelector('#qp-spikepct').value) || 1.5
-      };
-      saveCfg(cfg);
-      statusEl.textContent = '⏳ Mengecek koneksi ke GAS...';
-      try {
-        const res = await gasGet({ action: 'watchlist' });
-        statusEl.textContent = res.ok ? '✅ Terhubung ke Bot Alert Telegram & GAS!' : '❌ ' + (res.error || 'Key ditolak');
-        if (res.ok) refreshPanel();
-      } catch (e) {
-        statusEl.textContent = '❌ Error koneksi: ' + e.message;
-      }
-    };
+    const mtfConsensus = mtf
+      ? `5m: ${mtf.tf5m.label} | 15m: ${mtf.tf15m.label} | 1H: ${mtf.tf1h.label}`
+      : (d.marketBias || '');
 
-    modal.querySelector('#qp-pin-now').onclick = async () => {
-      const sym = getActiveSymbol();
-      statusEl.textContent = '⏳ Mem-pin ' + sym + '...';
-      try {
-        const res = await gasPost({ action: 'pin_symbol', symbol: sym });
-        statusEl.textContent = res.ok ? '✅ ' + sym + ' aktif dipantau 24/7 di Bot GAS!' : '❌ ' + res.error;
-        if (res.ok) refreshPanel();
-      } catch (e) {
-        statusEl.textContent = '❌ ' + e.message;
-      }
-    };
+    const oiFlow = deriv && deriv.quadrant
+      ? `${deriv.quadrant.label} (ΔP ${deriv.priceChangePct >= 0 ? '+' : ''}${Number(deriv.priceChangePct || 0).toFixed(2)}% | OI ${deriv.oiChangePct >= 0 ? '+' : ''}${Number(deriv.oiChangePct || 0).toFixed(2)}%)`
+      : '';
 
-    modal.querySelector('#qp-send-now').onclick = async () => {
-      const sig = extractVisibleSignal();
-      statusEl.textContent = '⏳ Mengirim alert ' + sig.symbol + ' ke Telegram...';
-      try {
-        const res = await gasPost(Object.assign({ action: 'send_alert' }, sig));
-        statusEl.textContent = res.ok ? '✅ Alert ' + sig.symbol + ' terkirim ke Telegram!' : '❌ ' + res.error;
-      } catch (e) {
-        statusEl.textContent = '❌ ' + e.message;
+    const rfText = rf
+      ? `${rf.lastType && rf.lastType !== 'NONE' ? rf.lastType + ' (' + rf.barsAgo + 'b ago)' : (rf.isBull ? 'BULL' : 'BEAR')} @ ${fmtP(num(rf.filt), d.decimals)}`
+      : '';
+
+    return {
+      ok: true,
+      payload: {
+        bridgeVersion: BRIDGE_VERSION,
+        symbol: sym,
+        tf: tf,
+        direction: dir,
+        execType: execType,
+        livePrice: Number.isFinite(livePrice) ? livePrice : entry,
+        entry: entry,
+        sl: sl,
+        tp1: tp1,
+        tp2: tp2,
+        tp3: tp3,
+        source: normalizeFeedSource(sym, d.dataSource),
+        setupType: d.setupType || '',
+        marketBias: d.marketBias || '',
+        probBull: prob ? prob.bullish : null,
+        probBear: prob ? prob.bearish : null,
+        mtfConsensus: mtfConsensus,
+        oiFlow: oiFlow,
+        rangeFilter: rfText,
+        goldenWave: gw ? { lower: num(gw.lower), upper: num(gw.upper), isBull: Boolean(gw.isBull), isInside: Boolean(gw.isInside) } : null,
+        bullOb: ob && ob.latestBull ? { low: num(ob.latestBull.low), high: num(ob.latestBull.high) } : null,
+        bearOb: ob && ob.latestBear ? { low: num(ob.latestBear.low), high: num(ob.latestBear.high) } : null,
+        rsi: d.indicators ? num(d.indicators.rsi14) : null,
+        atr: d.indicators ? num(d.indicators.atr14) : null,
+        candleTimeISO: d.candleTimeISO || ''
       }
     };
   }
 
-  document.addEventListener('DOMContentLoaded', () => {
-    applyDeepLink();
+  function validateTradePlan(sym, dir, entry, sl, tp1, tp2, tp3) {
+    if (!sym) return { ok: false, error: 'Symbol tidak valid.' };
+    if (![entry, sl, tp1, tp2, tp3].every(Number.isFinite) || entry <= 0 || sl <= 0) {
+      return { ok: false, error: 'Nilai Entry/SL/TP tidak valid (NaN / ≤0).' };
+    }
+    if (sym === 'XAUUSD' && (entry < 1000 || entry > 20000)) {
+      return { ok: false, error: `Harga XAUUSD di luar batas wajar (${entry}).` };
+    }
+    if (dir === 'BUY' && !(sl < entry && tp1 > entry && tp2 > tp1 && tp3 > tp2)) {
+      return { ok: false, error: 'Urutan level BUY tidak valid (harus SL < Entry < TP1 < TP2 < TP3).' };
+    }
+    if (dir === 'SELL' && !(sl > entry && tp1 < entry && tp2 < tp1 && tp3 < tp2)) {
+      return { ok: false, error: 'Urutan level SELL tidak valid (harus SL > Entry > TP1 > TP2 > TP3).' };
+    }
+    const risk = Math.abs(entry - sl);
+    const slPct = (risk / entry) * 100;
+    const rr1 = Math.abs(tp1 - entry) / risk;
+    if (slPct < 0.08 || slPct > 15) {
+      return { ok: false, error: `Jarak SL tidak wajar (${slPct.toFixed(2)}%, batas 0.08%–15%).` };
+    }
+    if (rr1 < 0.3 || rr1 > 10) {
+      return { ok: false, error: `RR1 tidak wajar (1:${rr1.toFixed(2)}).` };
+    }
+    return { ok: true, risk: risk, slPct: slPct, rr1: rr1 };
+  }
+
+  // ============================================================
+  // 4. AKSI BRIDGE (KIRIM ALERT, PIN, CHECK NOW, STATS, SPIKE)
+  // ============================================================
+
+  async function sendCurrentAlert(force) {
+    if (!isConfigured()) {
+      openModal();
+      showToast('Isi Web App URL & Bridge Key terlebih dahulu.', 'warn');
+      return;
+    }
+
+    const built = buildAlertPayloadFromState();
+    if (!built.ok) {
+      showToast(built.error, 'warn');
+      if (built.canFallbackServer) {
+        await runServerCheck(built.sym, built.tf, true);
+      }
+      return;
+    }
+
+    const payload = built.payload;
+    if (payload.symbol === 'XAUUSD' && !isXauMarketOpenClient(Date.now()) && !force) {
+      showToast('Pasar XAUUSD sedang tutup (weekend). Alert diblokir agar tidak hit SL flat tick.', 'warn');
+      return;
+    }
+
+    const btn = document.getElementById('qpSendAlertBtn');
+    const origTxt = btn ? btn.innerHTML : '';
+    if (btn) { btn.disabled = true; btn.innerHTML = '<span>⏳ Kirim...</span>'; }
+
+    try {
+      payload.force = Boolean(force);
+      const res = await gasPost('send_alert', payload);
+      if (res.ok && res.sent) {
+        if (res.fallbackUsed) {
+          showToast(`Plan web ditolak (${res.rejectedReason}); snapshot server terkirim.`, 'warn');
+        } else {
+          showToast(`Alert ${payload.symbol} ${payload.direction} (${payload.execType}) terkirim • ${res.signalId || 'OK'}`, 'ok');
+        }
+      } else if (res.ok && res.skipped) {
+        showToast(res.reason || 'Dilewati oleh proteksi anti-duplikat / cooldown.', 'warn');
+      } else {
+        showToast(res.error || 'Gagal mengirim alert ke Telegram.', 'err');
+      }
+    } catch (err) {
+      showToast('Gagal kirim alert: ' + err.message, 'err');
+    } finally {
+      if (btn) { btn.disabled = false; btn.innerHTML = origTxt; }
+    }
+  }
+
+  async function togglePinCurrentSymbol() {
+    const st = getAppState();
+    const sym = normalizeSym(st && st.symbol);
+    if (!sym) return;
+    if (CORE_SYMBOLS.includes(sym)) {
+      showToast(`${sym} sudah menjadi Core Symbol (otomatis dipantau GAS 24/7).`, 'info');
+      return;
+    }
+    if (!isConfigured()) {
+      openModal();
+      showToast('Setup Bridge Key dulu untuk Pin Watchlist 24/7.', 'warn');
+      return;
+    }
+    const isPinned = pinnedList.some(it => it.symbol === sym);
+    try {
+      const res = await gasPost(isPinned ? 'unpin_symbol' : 'pin_symbol', { symbol: sym, permanent: false });
+      if (res.ok) {
+        pinnedList = Array.isArray(res.pinned) ? res.pinned : [];
+        saveJson(LS.PINNED, pinnedList);
+        updateHeaderPinButton();
+        renderPinnedChips();
+        showToast(isPinned ? `${sym} di-unpin dari pantauan GAS.` : `${sym} di-pin 72 jam ke bot GAS 24/7.`, 'ok');
+      } else {
+        showToast(res.error || 'Gagal ubah pin.', 'err');
+      }
+    } catch (e) {
+      showToast('Error pin: ' + e.message, 'err');
+    }
+  }
+
+  async function pullWatchlist() {
+    const res = await gasGet('watchlist');
+    if (res.ok) {
+      pinnedList = Array.isArray(res.pinned) ? res.pinned : [];
+      saveJson(LS.PINNED, pinnedList);
+      updateHeaderPinButton();
+      renderPinnedChips();
+      const autoEl = document.getElementById('qpAutoScanList');
+      if (autoEl) {
+        autoEl.textContent = (Array.isArray(res.autoScan) && res.autoScan.length)
+          ? res.autoScan.join(', ')
+          : 'Kosong / menunggu scan';
+      }
+    }
+    return res;
+  }
+
+  async function syncWatchlistToServer() {
+    const syms = pinnedList.map(it => it.symbol).filter(Boolean);
+    const res = await gasPost('sync_watchlist', { symbols: syms });
+    if (res.ok) {
+      pinnedList = Array.isArray(res.pinned) ? res.pinned : [];
+      saveJson(LS.PINNED, pinnedList);
+      updateHeaderPinButton();
+      renderPinnedChips();
+      showToast(`Watchlist tersinkron (${pinnedList.length} koin pinned).`, 'ok');
+    } else {
+      showToast(res.error || 'Gagal sync watchlist.', 'err');
+    }
+  }
+
+  async function runServerCheck(sym, tf, pushToTelegram) {
+    if (!isConfigured()) {
+      openModal();
+      showToast('Isi Web App URL & Bridge Key terlebih dahulu.', 'warn');
+      return null;
+    }
+    const cleanSym = normalizeSym(sym);
+    const cleanTf = VALID_TFS.includes(tf) ? tf : '15m';
+    const box = document.getElementById('qpServerCheckOut');
+    if (box) box.innerHTML = `<span class="text-cyan-300">Mengecek analisis server GAS untuk ${esc(cleanSym)} ${esc(cleanTf)}...</span>`;
+
+    try {
+      const res = await gasPost('check_now', {
+        symbol: cleanSym,
+        tf: cleanTf,
+        sendTelegram: Boolean(pushToTelegram)
+      });
+      if (!res.ok) {
+        if (box) box.innerHTML = `<span class="text-rose-400">Error: ${esc(res.error || 'Gagal')}</span>`;
+        showToast(res.error || 'Cek server gagal.', 'err');
+        return null;
+      }
+      lastCheckSummary = res.summary;
+      renderServerComparison(res.summary, res.sent);
+      if (pushToTelegram && res.sent) showToast(`Snapshot server ${cleanSym} terkirim ke Telegram.`, 'ok');
+      return res;
+    } catch (e) {
+      if (box) box.innerHTML = `<span class="text-rose-400">Error: ${esc(e.message)}</span>`;
+      showToast('Cek server gagal: ' + e.message, 'err');
+      return null;
+    }
+  }
+
+  async function loadServerStats() {
+    const out = document.getElementById('qpStatsOut');
+    if (out) out.innerHTML = '<span class="text-cyan-300">Memuat Dashboard_WinRate...</span>';
+    try {
+      const res = await gasGet('stats');
+      if (!res.ok || (res.stats && res.stats.error)) {
+        const msg = (res.stats && res.stats.error) || res.error || 'Gagal ambil stats.';
+        if (out) out.innerHTML = `<span class="text-rose-400">${esc(msg)}</span>`;
+        return;
+      }
+      const s = res.stats;
+      if (out) {
+        out.innerHTML = `
+          <div class="grid grid-cols-3 gap-2 text-center mb-2">
+            <div class="p-2 rounded bg-slate-900 border border-slate-800"><div class="text-[10px] text-slate-400">Sinyal</div><div class="font-bold text-white">${esc(s.totalSignals)}</div></div>
+            <div class="p-2 rounded bg-slate-900 border border-slate-800"><div class="text-[10px] text-slate-400">W / L</div><div class="font-bold"><span class="text-emerald-400">${esc(s.wins)}</span> / <span class="text-rose-400">${esc(s.losses)}</span></div></div>
+            <div class="p-2 rounded bg-slate-900 border border-slate-800"><div class="text-[10px] text-slate-400">Win Rate</div><div class="font-bold text-emerald-300">${esc(s.winRate)}</div></div>
+          </div>
+          <div class="flex items-center justify-between text-[11px] bg-slate-900/70 rounded px-2.5 py-1.5 border border-slate-800">
+            <span>Total R: <strong class="text-cyan-300">${esc(s.totalR)}</strong> • PnL: <strong class="text-white">${esc(s.netPnl)}</strong></span>
+            ${s.sheetUrl ? `<a href="${esc(s.sheetUrl)}" target="_blank" rel="noopener" class="text-cyan-400 underline hover:text-cyan-300">Buka Sheet ↗</a>` : ''}
+          </div>`;
+      }
+    } catch (e) {
+      if (out) out.innerHTML = `<span class="text-rose-400">${esc(e.message)}</span>`;
+    }
+  }
+
+  async function maybeSendFastSpike(d) {
+    const cfg = getConfig();
+    if (!cfg.autoSpike || !isConfigured() || !d || !d.derivatives) return;
+    const sym = normalizeSym(d.symbol);
+    if (!sym) return;
+    const tf = VALID_TFS.includes(d.timeframe) ? d.timeframe : '5m';
+    const nowMs = Date.now();
+    if (sym === 'XAUUSD' && !isXauMarketOpenClient(nowMs)) return;
+
+    // Hindari kirim spike dari candle basi saat baru buka halaman
+    if (d.candleTimeISO) {
+      const cMs = Date.parse(d.candleTimeISO);
+      if (Number.isFinite(cMs) && (nowMs - cMs) > tfMsOf(tf) * 2) return;
+    }
+
+    const chg = num(d.derivatives.priceChangePct);
+    if (!Number.isFinite(chg)) return;
+    const thr = sym === 'XAUUSD' ? 0.25 : (MAJOR_SYMBOLS.includes(sym) ? 0.65 : cfg.spikePctAlt);
+    if (Math.abs(chg) < thr) return;
+
+    const dir = chg >= 0 ? 'UP' : 'DOWN';
+    const cds = loadJson(LS.SPIKE_CDS, {});
+    const cdKey = sym + ':' + dir;
+    if (cds[cdKey] && (nowMs - cds[cdKey]) < SPIKE_COOLDOWN_MS) return;
+
+    cds[cdKey] = nowMs;
+    saveJson(LS.SPIKE_CDS, cds);
+
+    try {
+      const liveP = num(d.price && (d.price.live || d.price.close));
+      const rf = d.rfLatest;
+      const res = await gasPost('fast_spike', {
+        symbol: sym,
+        tf: tf,
+        direction: dir,
+        changePct: chg,
+        price: Number.isFinite(liveP) ? liveP : 0,
+        source: normalizeFeedSource(sym, d.dataSource),
+        rangeFilter: rf ? (rf.lastType !== 'NONE' ? `${rf.lastType} (${rf.barsAgo}b)` : (rf.isBull ? 'BULL' : 'BEAR')) : '',
+        oiLabel: d.derivatives.quadrant ? d.derivatives.quadrant.label : 'OI Δ',
+        oiDelta: Number.isFinite(num(d.derivatives.oiChangePct)) ? `${d.derivatives.oiChangePct >= 0 ? '+' : ''}${d.derivatives.oiChangePct.toFixed(2)}%` : '',
+        autoPin: true
+      });
+      if (res.ok && res.sent) {
+        showToast(`Fast spike ${sym} ${dir} (${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%) terkirim!`, 'info');
+      }
+    } catch (e) {
+      // Hapus cooldown lokal jika request gagal agar bisa dicoba lagi
+      delete cds[cdKey];
+      saveJson(LS.SPIKE_CDS, cds);
+    }
+  }
+
+  // ============================================================
+  // 5. UI INJECTION & MODAL BOT SYNC
+  // ============================================================
+
+  function injectUI() {
+    const headerBar = document.querySelector('header .flex.flex-wrap.items-center.gap-2');
+    if (headerBar && !document.getElementById('qpSyncBtn')) {
+      const pinBtn = document.createElement('button');
+      pinBtn.type = 'button';
+      pinBtn.id = 'qpPinBtn';
+      pinBtn.title = 'Pin pair aktif agar dipantau GAS 24/7';
+      pinBtn.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 hover:border-amber-500/50 text-xs font-mono text-slate-300 transition-colors';
+      pinBtn.addEventListener('click', togglePinCurrentSymbol);
+
+      const syncBtn = document.createElement('button');
+      syncBtn.type = 'button';
+      syncBtn.id = 'qpSyncBtn';
+      syncBtn.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-xs font-mono font-bold text-cyan-300 transition-colors';
+      syncBtn.innerHTML = '<span id="qpConnDot" class="w-2 h-2 rounded-full bg-slate-500"></span><span>⚡ Bot Sync</span>';
+      syncBtn.addEventListener('click', openModal);
+
+      headerBar.appendChild(pinBtn);
+      headerBar.appendChild(syncBtn);
+    }
+
+    const copyBtn = document.getElementById('copySignalBtn');
+    if (copyBtn && !document.getElementById('qpSendAlertBtn')) {
+      const wrap = document.createElement('div');
+      wrap.className = 'flex items-center gap-1.5 shrink-0';
+      copyBtn.parentElement.insertBefore(wrap, copyBtn);
+
+      const sendBtn = document.createElement('button');
+      sendBtn.type = 'button';
+      sendBtn.id = 'qpSendAlertBtn';
+      sendBtn.title = 'Kirim sinyal numerik langsung ke Telegram via GAS Bridge';
+      sendBtn.className = 'px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 border border-emerald-400/40 text-xs font-mono font-bold text-white transition-colors';
+      sendBtn.innerHTML = '<span>📨 Kirim Alert</span>';
+      sendBtn.addEventListener('click', () => sendCurrentAlert(false));
+
+      wrap.appendChild(sendBtn);
+      wrap.appendChild(copyBtn);
+    }
+
+    if (!document.getElementById('qpModal')) {
+      const modal = document.createElement('div');
+      modal.id = 'qpModal';
+      modal.className = 'hidden fixed inset-0 z-[70] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3';
+      modal.innerHTML = `
+        <div class="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-[#0b111e] border border-slate-700/80 shadow-2xl p-4 sm:p-5 text-xs font-mono text-slate-200 space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+            <div>
+              <h3 class="text-sm font-extrabold text-white">⚡ QuantPulse ↔ GAS Bot Sync <span class="text-cyan-400">v${BRIDGE_VERSION}</span></h3>
+              <p class="text-[11px] text-slate-400 mt-0.5">Kredensial hanya disimpan di localStorage browser kamu (aman untuk GitHub Pages).</p>
+            </div>
+            <button type="button" id="qpCloseModal" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">✕</button>
+          </div>
+
+          <div class="space-y-2.5">
+            <div>
+              <label class="block text-[10px] text-slate-400 mb-1">Google Apps Script Web App URL (akhiran /exec)</label>
+              <input id="qpUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-cyan-500" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-1">Bridge Key (hasil setupBridgeSecret())</label>
+                <input id="qpKeyInput" type="password" placeholder="24 karakter key..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-cyan-500" />
+              </div>
+              <div class="flex items-end gap-2">
+                <button type="button" id="qpSavePingBtn" class="flex-1 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold">Simpan &amp; Tes</button>
+                <button type="button" id="qpClearCfgBtn" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-rose-900/60 text-slate-300 border border-slate-700">Reset</button>
+              </div>
+            </div>
+            <div id="qpPingStatus" class="p-2 rounded-lg bg-slate-950 border border-slate-800 text-[11px] text-slate-400">Status: Belum diuji.</div>
+          </div>
+
+          <div class="border-t border-slate-800 pt-3 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <strong class="text-white">📌 Watchlist Pinned 24/7</strong>
+              <div class="flex gap-1.5">
+                <button type="button" id="qpPullWlBtn" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200">Tarik Server</button>
+                <button type="button" id="qpSyncWlBtn" class="px-2.5 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40">Sync Ke Bot</button>
+              </div>
+            </div>
+            <div id="qpPinnedChips" class="flex flex-wrap gap-1.5 min-h-[26px] text-[11px] text-slate-500">Belum ada koin di-pin.</div>
+            <div class="text-[10px] text-slate-400">Auto-scan GAS aktif: <span id="qpAutoScanList" class="text-slate-200">--</span></div>
+          </div>
+
+          <div class="border-t border-slate-800 pt-3 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <strong class="text-white">🧭 Sinkronisasi Sinyal: Web vs Server GAS</strong>
+              <label class="inline-flex items-center gap-1.5 text-[10px] text-slate-300 cursor-pointer">
+                <input id="qpCheckPushTg" type="checkbox" class="accent-cyan-400" />
+                <span>Kirim Snapshot ke Telegram</span>
+              </label>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" id="qpCheckNowBtn" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold">Cek Sinyal Pair Aktif</button>
+              <button type="button" id="qpForceAlertBtn" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white font-bold">Kirim Paksa Plan Web</button>
+              <button type="button" id="qpLoadStatsBtn" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700">Muat Win Rate</button>
+            </div>
+            <div id="qpServerCheckOut" class="p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-[11px] text-slate-400">Klik "Cek Sinyal Pair Aktif" untuk membandingkan angka web vs logika bot server GAS.</div>
+            <div id="qpStatsOut" class="text-[11px] text-slate-400"></div>
+          </div>
+
+          <div class="border-t border-slate-800 pt-3 flex flex-wrap items-center justify-between gap-3">
+            <label class="inline-flex items-center gap-2 text-[11px] cursor-pointer">
+              <input id="qpAutoSpikeToggle" type="checkbox" class="accent-emerald-400" />
+              <span>Auto-kirim <strong class="text-emerald-300">Fast Spike</strong> ke Telegram saat tab terbuka</span>
+            </label>
+            <div class="flex items-center gap-1.5 text-[11px]">
+              <span class="text-slate-400">Min Δ Alt (%):</span>
+              <input id="qpSpikePctInput" type="number" min="0.4" max="20" step="0.1" value="1.2" class="w-16 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-white" />
+            </div>
+          </div>
+        </div>`;
+      document.body.appendChild(modal);
+
+      modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+      document.getElementById('qpCloseModal').addEventListener('click', closeModal);
+      document.getElementById('qpSavePingBtn').addEventListener('click', saveAndTestConfig);
+      document.getElementById('qpClearCfgBtn').addEventListener('click', () => {
+        localStorage.removeItem(LS.URL);
+        localStorage.removeItem(LS.KEY);
+        document.getElementById('qpUrlInput').value = '';
+        document.getElementById('qpKeyInput').value = '';
+        updateConnDot(false);
+        setPingStatus('Konfigurasi dihapus dari browser.', 'warn');
+      });
+      document.getElementById('qpPullWlBtn').addEventListener('click', async () => {
+        try { await pullWatchlist(); showToast('Watchlist ditarik dari GAS.', 'ok'); }
+        catch (e) { showToast(e.message, 'err'); }
+      });
+      document.getElementById('qpSyncWlBtn').addEventListener('click', async () => {
+        try { await syncWatchlistToServer(); }
+        catch (e) { showToast(e.message, 'err'); }
+      });
+      document.getElementById('qpCheckNowBtn').addEventListener('click', () => {
+        const st = getAppState();
+        const pushTg = document.getElementById('qpCheckPushTg').checked;
+        runServerCheck(st ? st.symbol : 'BTCUSDT', st ? st.timeframe : '15m', pushTg);
+      });
+      document.getElementById('qpForceAlertBtn').addEventListener('click', () => sendCurrentAlert(true));
+      document.getElementById('qpLoadStatsBtn').addEventListener('click', loadServerStats);
+      document.getElementById('qpAutoSpikeToggle').addEventListener('change', (e) => {
+        localStorage.setItem(LS.AUTO_SPIKE, e.target.checked ? '1' : '0');
+        showToast(e.target.checked ? 'Auto Fast Spike aktif.' : 'Auto Fast Spike nonaktif.', 'info');
+      });
+      document.getElementById('qpSpikePctInput').addEventListener('change', (e) => {
+        const v = Math.max(0.4, Math.min(20, parseFloat(e.target.value) || 1.2));
+        e.target.value = String(v);
+        localStorage.setItem(LS.SPIKE_PCT_ALT, String(v));
+      });
+    }
+
+    updateHeaderPinButton();
+    updateConnDot(isConfigured());
+    renderPinnedChips();
+  }
+
+  function openModal() {
+    const cfg = getConfig();
+    const modal = document.getElementById('qpModal');
+    if (!modal) return;
+    document.getElementById('qpUrlInput').value = cfg.url;
+    document.getElementById('qpKeyInput').value = cfg.key;
+    document.getElementById('qpAutoSpikeToggle').checked = cfg.autoSpike;
+    document.getElementById('qpSpikePctInput').value = String(cfg.spikePctAlt);
+    renderPinnedChips();
+    modal.classList.remove('hidden');
+  }
+
+  function closeModal() {
+    const modal = document.getElementById('qpModal');
+    if (modal) modal.classList.add('hidden');
+  }
+
+  function setPingStatus(text, tone) {
+    const el = document.getElementById('qpPingStatus');
+    if (!el) return;
+    const cls = tone === 'ok' ? 'text-emerald-300 border-emerald-500/40 bg-emerald-950/30'
+      : (tone === 'err' ? 'text-rose-300 border-rose-500/40 bg-rose-950/30'
+      : (tone === 'warn' ? 'text-amber-300 border-amber-500/40 bg-amber-950/30' : 'text-slate-400 border-slate-800 bg-slate-950'));
+    el.className = 'p-2 rounded-lg border text-[11px] ' + cls;
+    el.textContent = text;
+  }
+
+  function updateConnDot(active) {
+    const dot = document.getElementById('qpConnDot');
+    if (!dot) return;
+    dot.className = active ? 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse' : 'w-2 h-2 rounded-full bg-slate-500';
+  }
+
+  function updateHeaderPinButton() {
+    const btn = document.getElementById('qpPinBtn');
+    const st = getAppState();
+    if (!btn || !st) return;
+    const sym = normalizeSym(st.symbol);
+    const isCore = CORE_SYMBOLS.includes(sym);
+    const isPinned = pinnedList.some(it => it.symbol === sym);
+    if (isCore) {
+      btn.textContent = '★ Core 24/7';
+      btn.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs font-mono text-emerald-300';
+    } else if (isPinned) {
+      btn.textContent = '📌 Pinned';
+      btn.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-500/20 border border-amber-500/40 text-xs font-mono font-bold text-amber-300';
+    } else {
+      btn.textContent = '📌 Pin 24/7';
+      btn.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 hover:border-amber-500/50 text-xs font-mono text-slate-300';
+    }
+  }
+
+  function renderPinnedChips() {
+    const box = document.getElementById('qpPinnedChips');
+    if (!box) return;
+    if (!pinnedList.length) {
+      box.innerHTML = '<span class="text-slate-500">Belum ada altcoin di-pin. Klik "Pin 24/7" saat membuka chart altcoin.</span>';
+      return;
+    }
+    box.innerHTML = pinnedList.map(it => `
+      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-200">
+        <button type="button" data-qp-open="${esc(it.symbol)}" class="hover:underline font-bold">${esc(it.symbol)}</button>
+        <button type="button" data-qp-unpin="${esc(it.symbol)}" class="text-rose-300 hover:text-rose-200 ml-0.5">×</button>
+      </span>`).join('');
+    box.querySelectorAll('[data-qp-open]').forEach(el => {
+      el.addEventListener('click', () => {
+        if (typeof selectSymbol === 'function') selectSymbol(el.dataset.qpOpen);
+        closeModal();
+      });
+    });
+    box.querySelectorAll('[data-qp-unpin]').forEach(el => {
+      el.addEventListener('click', async () => {
+        const s = el.dataset.qpUnpin;
+        try {
+          const res = await gasPost('unpin_symbol', { symbol: s });
+          if (res.ok) {
+            pinnedList = res.pinned || [];
+            saveJson(LS.PINNED, pinnedList);
+            renderPinnedChips();
+            updateHeaderPinButton();
+          }
+        } catch (e) { showToast(e.message, 'err'); }
+      });
+    });
+  }
+
+  function renderServerComparison(s, sent) {
+    const box = document.getElementById('qpServerCheckOut');
+    if (!box || !s) return;
+    const st = getAppState();
+    const w = st && st.latestData && st.latestData.symbol === s.symbol ? st.latestData : null;
+    const bp = s.botPlan || null;
+    const dec = typeof getDynamicDecimals === 'function' ? getDynamicDecimals(s.price) : 2;
+    const warnVer = serverVersion && serverVersion !== BRIDGE_VERSION
+      ? `<div class="text-amber-300 mb-1">⚠ Versi GAS (${esc(serverVersion)}) beda dari bridge web (v${BRIDGE_VERSION}) — deploy ulang Web App!</div>`
+      : '';
+    const webDir = w ? `${w.executionType || w.signal} @ ${fmtP(num(w.riskManagement && w.riskManagement.entry), dec)}` : '—';
+    const srvDir = bp && bp.direction
+      ? `${bp.direction} ${bp.execType} @ ${fmtP(num(bp.entry), dec)} (SL ${fmtP(num(bp.sl), dec)} | TP1 ${fmtP(num(bp.tp1), dec)})`
+      : `Tidak ada setup (${esc(bp && bp.blockedReason ? bp.blockedReason : 'filter belum terpenuhi')})`;
+    const matchTag = (w && bp && bp.direction)
+      ? (w.signal === bp.direction ? '<span class="text-emerald-400 font-bold">SEARAH ✓</span>' : '<span class="text-amber-300 font-bold">BEDA ARAH ⚠</span>')
+      : '';
+
+    box.innerHTML = `
+      ${warnVer}
+      <div class="space-y-1">
+        <div class="flex justify-between"><span class="text-slate-400">Pair / Feed Server:</span><strong class="text-white">${esc(s.symbol)} ${esc(s.tf)} (${esc(s.source)})</strong></div>
+        <div class="flex justify-between"><span class="text-slate-400">Harga Live / Closed:</span><span>${esc(fmtP(s.price, dec))} • GW <strong>${s.goldenWave.bull ? 'BULL' : 'BEAR'}</strong> • RF <strong>${esc(s.rangeFilter.signal)}</strong></span></div>
+        <div class="flex justify-between"><span class="text-slate-400">RSI / ADX / ST:</span><span>${esc(s.rsi)} / ${esc(bp ? bp.adx : '--')} / <strong>${esc(bp ? bp.stTrend : '--')}</strong></span></div>
+        <div class="flex justify-between"><span class="text-slate-400">Sinyal Web (Live):</span><span class="text-cyan-300">${esc(webDir)}</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">Bot GAS (Closed):</span><span class="text-emerald-300">${esc(srvDir)} ${matchTag}</span></div>
+        ${s.flow ? `<div>Flow (${esc(s.flow.source)}): <strong>${esc(s.flow.label)}</strong> (OI ${s.flow.oiDeltaPct >= 0 ? '+' : ''}${esc(s.flow.oiDeltaPct)}%)</div>` : ''}
+        ${sent ? '<div class="text-emerald-400">✓ Snapshot terkirim ke Telegram.</div>' : ''}
+      </div>`;
+  }
+
+  async function saveAndTestConfig() {
+    const url = document.getElementById('qpUrlInput').value.trim();
+    const key = document.getElementById('qpKeyInput').value.trim();
+    if (!url.startsWith('https://script.google.com/')) {
+      setPingStatus('URL wajib diawali https://script.google.com/ ... /exec', 'err');
+      return;
+    }
+    localStorage.setItem(LS.URL, url);
+    localStorage.setItem(LS.KEY, key);
+    setPingStatus('Menguji ping & autentikasi key...', 'info');
+    try {
+      const ping = await gasGet('ping', {}, true);
+      serverVersion = ping.version || 'lama';
+      if (!ping.ok) {
+        updateConnDot(false);
+        setPingStatus('Ping gagal: ' + (ping.error || 'Unknown'), 'err');
+        return;
+      }
+      if (!ping.configured) {
+        updateConnDot(false);
+        setPingStatus('Server aktif, tetapi setupBridgeSecret() belum dijalankan di GAS!', 'warn');
+        return;
+      }
+      await pullWatchlist();
+      updateConnDot(true);
+      const verNote = serverVersion === BRIDGE_VERSION
+        ? `Versi sinkron v${serverVersion}`
+        : `⚠ GAS v${serverVersion} vs Web v${BRIDGE_VERSION} (deploy ulang New Version)`;
+      setPingStatus(`Terhubung! ${ping.serverTimeWib} WIB • ${verNote}`, serverVersion === BRIDGE_VERSION ? 'ok' : 'warn');
+      showToast('Koneksi Bridge GAS berhasil!', 'ok');
+    } catch (e) {
+      updateConnDot(false);
+      setPingStatus('Gagal terhubung: ' + e.message, 'err');
+    }
+  }
+
+  // ============================================================
+  // 6. DEEP-LINK TELEGRAM & WATCHER state.latestData
+  // ============================================================
+
+  function applyDeepLinkFromUrl() {
+    const st = getAppState();
+    if (!st) return;
+    const params = new URLSearchParams(window.location.search);
+    const rawSym = params.get('symbol');
+    const rawTf = params.get('tf');
+
+    let changed = false;
+    if (rawTf && VALID_TFS.includes(rawTf)) {
+      st.timeframe = rawTf;
+      st.vsTimeframe = rawTf;
+      const t1 = document.getElementById('chartTitleTf');
+      const t2 = document.getElementById('hudTfBadge');
+      if (t1) t1.textContent = rawTf;
+      if (t2) t2.textContent = rawTf;
+      if (typeof updateActiveButtons === 'function') updateActiveButtons();
+      changed = true;
+    }
+    if (rawSym) {
+      const sym = normalizeSym(rawSym);
+      if (sym && typeof selectSymbol === 'function') {
+        selectSymbol(sym);
+        changed = true;
+      }
+    }
+    if (changed && !rawSym && typeof refreshAllData === 'function') {
+      refreshAllData();
+    }
+  }
+
+  function pollStateChanges() {
+    const st = getAppState();
+    if (!st) return;
+    updateHeaderPinButton();
+    const d = st.latestData;
+    if (!d) return;
+    const rm = d.riskManagement || {};
+    const sig = [d.symbol, d.timeframe, d.candleTimeISO, d.price && d.price.live, rm.entry, rm.stopLoss].join('|');
+    if (sig !== lastRenderSig) {
+      const isFirst = !hasBaselineData;
+      lastRenderSig = sig;
+      hasBaselineData = true;
+      if (!isFirst) {
+        maybeSendFastSpike(d);
+      }
+    }
+  }
+
+  function boot() {
     injectUI();
-    startLiveMonitor();
-  });
+    // Beri jeda tipis agar DOMContentLoaded index.html selesai inisialisasi default dulu
+    setTimeout(applyDeepLinkFromUrl, 120);
+    if (isConfigured()) {
+      pullWatchlist().catch(() => {});
+    }
+    setInterval(pollStateChanges, 2000);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+
+  // Expose API ringan untuk debugging di DevTools console
+  window.QuantPulseBridge = {
+    version: BRIDGE_VERSION,
+    open: openModal,
+    sendAlert: sendCurrentAlert,
+    checkNow: runServerCheck,
+    buildPayload: buildAlertPayloadFromState,
+    pullWatchlist: pullWatchlist
+  };
 })();
