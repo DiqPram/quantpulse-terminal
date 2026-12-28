@@ -546,9 +546,29 @@
 
   </main>
 
-  <script>
+<script>
+    /* =====================================================================
+     * BLOK A — KONFIGURASI v2.3, STATE, API FEED, & VALIDATOR HARGA
+     * ===================================================================== */
     const storedObPeriods = parseInt(localStorage.getItem('QUANTPULSE_OB_PERIODS') || '5', 10);
     const storedObThreshold = parseFloat(localStorage.getItem('QUANTPULSE_OB_THRESHOLD') || '0');
+
+    // Parameter diselaraskan 100% dengan Trading_Bot_Cuan v2.3 (kode-v2.3.gs.txt)
+    const RISK_CFG = {
+      BLOCK_XAUUSD_WEEKEND: true,
+      XAUUSD_MIN_ATR_PCT: 0.04,       // Tolak tick flat/beku XAUUSD bila ATR(14)/harga < 0.04%
+      XAUUSD_MIN_VALID_PRICE: 1500,   // Guard anti-harga korup (insiden 616.54 di Tradingku)
+      RF_GW_REQUIRE_ST_CONFIRM: true, // Filter anti-whipsaw Supertrend(10, 3)
+      RF_GW_MIN_ADX: 18,              // Filter anti-sideways ADX(14)
+      MIN_SL_PCT: { XAUUSD: 0.12, MAJOR: 0.35, ALT: 0.60 },
+      MAX_SL_PCT: { XAUUSD: 1.50, MAJOR: 2.50, ALT: 4.50 },
+      MAJORS: { BTCUSDT: 1, ETHUSDT: 1, SOLUSDT: 1, BNBUSDT: 1 },
+      EXCLUDED_ALTS: {
+        UPUSDT: 1, DOWNUSDT: 1, BULLUSDT: 1, BEARUSDT: 1, DOMUSDT: 1,
+        USDCUSDT: 1, FDUSDUSDT: 1, TUSDUSDT: 1, USDEUSDT: 1,
+        PAXGUSDT: 1, XAUTUSDT: 1, DAIUSDT: 1, EURUSDT: 1
+      }
+    };
 
     const state = {
       symbol: 'XAUUSD',
@@ -582,6 +602,56 @@
     const BYBIT_BASE = 'https://api.bybit.com/v5/market';
     const FUTURES_BASE = 'https://fapi.binance.com';
     const $ = (id) => document.getElementById(id);
+
+    function getAssetClass(symbol) {
+      if (symbol === 'XAUUSD') return 'XAUUSD';
+      return RISK_CFG.MAJORS[symbol] ? 'MAJOR' : 'ALT';
+    }
+
+    // Selaras dengan blokir akhir pekan XAUUSD di kode-v2.3.gs.txt (Jumat 21:45 UTC – Minggu 23:00 UTC)
+    function isXauMarketOpen(nowMs = Date.now()) {
+      if (!RISK_CFG.BLOCK_XAUUSD_WEEKEND) return true;
+      const d = new Date(nowMs);
+      const day = d.getUTCDay(); // 0=Min, 5=Jum, 6=Sab
+      const mins = d.getUTCHours() * 60 + d.getUTCMinutes();
+      if (day === 6) return false;
+      if (day === 5 && mins >= 21 * 60 + 45) return false;
+      if (day === 0 && mins < 23 * 60) return false;
+      return true;
+    }
+
+    function isExcludedAlt(sym) {
+      if (!sym || !sym.endsWith('USDT')) return true;
+      if (RISK_CFG.EXCLUDED_ALTS[sym]) return true;
+      return ['UPUSDT', 'DOWNUSDT', 'BULLUSDT', 'BEARUSDT', 'DOMUSDT'].some(x => sym.endsWith(x));
+    }
+
+    function sanitizeRiskPlan(symbol, direction, entry, sl, tp1, tp2, tp3) {
+      const vals = [entry, sl, tp1, tp2, tp3].map(Number);
+      if (vals.some(v => !Number.isFinite(v) || v <= 0)) {
+        return { valid: false, reason: 'Level harga mengandung nilai kosong/NaN' };
+      }
+      const [e, s, t1, t2, t3] = vals;
+      if (symbol === 'XAUUSD' && e < RISK_CFG.XAUUSD_MIN_VALID_PRICE) {
+        return { valid: false, reason: `Harga XAUUSD tidak wajar (${e})` };
+      }
+      const slPct = (Math.abs(e - s) / e) * 100;
+      if (slPct < 0.08 || slPct > 15) {
+        return { valid: false, reason: `Jarak SL ${slPct.toFixed(2)}% di luar rentang aman (0.08%–15%)` };
+      }
+      if (direction === 'BUY' && !(s < e && e < t1 && t1 < t2 && t2 < t3)) {
+        return { valid: false, reason: 'Urutan level BUY tidak valid (wajib SL < Entry < TP1 < TP2 < TP3)' };
+      }
+      if (direction === 'SELL' && !(t3 < t2 && t2 < t1 && t1 < e && e < s)) {
+        return { valid: false, reason: 'Urutan level SELL tidak valid (wajib TP3 < TP2 < TP1 < Entry < SL)' };
+      }
+      const risk = Math.abs(e - s);
+      const rr1 = Math.abs(t1 - e) / risk;
+      if (rr1 < 0.3 || rr1 > 10) {
+        return { valid: false, reason: `RR1 (${rr1.toFixed(2)}) di luar rentang wajar` };
+      }
+      return { valid: true, slPct };
+    }
 
     async function fetchWithTimeout(url, timeoutMs = 3800) {
       const controller = new AbortController();
@@ -845,88 +915,90 @@
       const ivMap = { '1m': '1m', '5m': '5m', '15m': '15m', '30m': '30m', '1H': '1h', '4H': '4h' };
       const bybitMap = { '1m': '1', '5m': '5', '15m': '15', '30m': '30', '1H': '60', '4H': '240' };
       const iv = ivMap[timeframe] || '15m', bybitIv = bybitMap[timeframe] || '15';
-      let querySym = symbol;
+      const isGold = symbol === 'XAUUSD';
+      const querySym = isGold ? 'PAXGUSDT' : symbol;
+      const minValidPrice = isGold ? RISK_CFG.XAUUSD_MIN_VALID_PRICE : 0;
 
-      if (symbol === 'XAUUSD') {
-        if (state.tdApiKey) {
-          try {
-            const tdMap = { '5m': '5min', '15m': '15min', '30m': '30min', '1H': '1h' };
-            const res = await fetchWithTimeout(`https://api.twelvedata.com/time_series?symbol=XAU/USD&interval=${tdMap[timeframe] || '15min'}&outputsize=${limit}&apikey=${encodeURIComponent(state.tdApiKey)}`, 4000);
-            const json = await res.json();
-            if (json.status === 'ok' && Array.isArray(json.values)) {
-              return {
-                source: 'TwelveData XAU',
-                candles: json.values.reverse().map(v => ({
-                  time: new Date(v.datetime.replace(' ', 'T') + 'Z').getTime(),
-                  open: parseFloat(v.open), high: parseFloat(v.high), low: parseFloat(v.low),
-                  close: parseFloat(v.close), volume: parseFloat(v.volume || 1), takerBuyVol: parseFloat(v.volume || 1) * 0.5
-                }))
-              };
-            }
-          } catch (e) {}
-        }
-        querySym = 'PAXGUSDT';
+      const isValidCandles = (arr) =>
+        Array.isArray(arr) && arr.length >= 20 && arr.every(c => Number.isFinite(c.close) && c.close > minValidPrice && c.high >= c.low);
+
+      if (isGold && state.tdApiKey) {
+        try {
+          const tdMap = { '1m': '1min', '5m': '5min', '15m': '15min', '30m': '30min', '1H': '1h', '4H': '4h' };
+          const res = await fetchWithTimeout(`https://api.twelvedata.com/time_series?symbol=XAU/USD&interval=${tdMap[timeframe] || '15min'}&outputsize=${limit}&apikey=${encodeURIComponent(state.tdApiKey)}`, 4500);
+          const json = await res.json();
+          if (json.status === 'ok' && Array.isArray(json.values)) {
+            const parsed = json.values.slice().reverse().map(v => ({
+              time: new Date(v.datetime.replace(' ', 'T') + 'Z').getTime(),
+              open: parseFloat(v.open), high: parseFloat(v.high), low: parseFloat(v.low),
+              close: parseFloat(v.close), volume: parseFloat(v.volume || 1), takerBuyVol: parseFloat(v.volume || 1) * 0.5
+            }));
+            if (isValidCandles(parsed)) return { source: 'TwelveData XAU/USD', candles: parsed };
+          }
+        } catch (e) {}
       }
 
       for (const base of SPOT_BASES) {
         try {
-          const sRes = await fetchWithTimeout(`${base}/klines?symbol=${querySym}&interval=${iv}&limit=${limit}`, 3000);
+          const sRes = await fetchWithTimeout(`${base}/klines?symbol=${querySym}&interval=${iv}&limit=${limit}`, 3200);
           if (sRes.ok) {
             const raw = await sRes.json();
-            if (Array.isArray(raw) && raw.length >= 2) {
-              return {
-                source: 'Binance Live',
-                candles: raw.map(k => ({
-                  time: Number(k[0]), open: parseFloat(k[1]), high: parseFloat(k[2]), low: parseFloat(k[3]),
-                  close: parseFloat(k[4]), volume: parseFloat(k[5]), takerBuyVol: parseFloat(k[9] || parseFloat(k[5]) * 0.5)
-                }))
-              };
+            if (Array.isArray(raw) && raw.length >= 20) {
+              const parsed = raw.map(k => ({
+                time: Number(k[0]), open: parseFloat(k[1]), high: parseFloat(k[2]), low: parseFloat(k[3]),
+                close: parseFloat(k[4]), volume: parseFloat(k[5]), takerBuyVol: parseFloat(k[9] || parseFloat(k[5]) * 0.5)
+              }));
+              if (isValidCandles(parsed)) {
+                return { source: isGold ? 'Binance PAXG Proxy' : 'Binance Vision', candles: parsed };
+              }
             }
           }
         } catch (e) {}
       }
 
+      // Jangan biarkan XAUUSD jatuh ke Bybit tanpa filter harga (cegah insiden 616.54)
       try {
         const bRes = await fetchWithTimeout(`${BYBIT_BASE}/kline?category=linear&symbol=${querySym}&interval=${bybitIv}&limit=${limit}`, 3500);
         if (bRes.ok) {
           const bJson = await bRes.json();
           const list = bJson && bJson.result && bJson.result.list;
-          if (Array.isArray(list) && list.length >= 2) {
-            return {
-              source: 'Bybit Perp',
-              candles: [...list].reverse().map(k => {
-                const o = parseFloat(k[1]), h = parseFloat(k[2]), l = parseFloat(k[3]), c = parseFloat(k[4]), v = parseFloat(k[5]);
-                const ratio = (h - l) > 0 ? Math.min(0.85, Math.max(0.15, (c - l) / (h - l))) : 0.5;
-                return { time: Number(k[0]), open: o, high: h, low: l, close: c, volume: v, takerBuyVol: v * ratio };
-              })
-            };
+          if (Array.isArray(list) && list.length >= 20) {
+            const parsed = [...list].reverse().map(k => {
+              const o = parseFloat(k[1]), h = parseFloat(k[2]), l = parseFloat(k[3]), c = parseFloat(k[4]), v = parseFloat(k[5]);
+              const ratio = (h - l) > 0 ? Math.min(0.85, Math.max(0.15, (c - l) / (h - l))) : 0.5;
+              return { time: Number(k[0]), open: o, high: h, low: l, close: c, volume: v, takerBuyVol: v * ratio };
+            });
+            if (isValidCandles(parsed)) {
+              return { source: isGold ? 'Bybit PAXG Proxy' : 'Bybit Perp', candles: parsed };
+            }
           }
         }
       } catch (e) {}
 
       try {
-        const fRes = await fetchWithTimeout(`${FUTURES_BASE}/fapi/v1/klines?symbol=${querySym}&interval=${iv}&limit=${limit}`, 2200);
+        const fRes = await fetchWithTimeout(`${FUTURES_BASE}/fapi/v1/klines?symbol=${querySym}&interval=${iv}&limit=${limit}`, 2500);
         if (fRes.ok) {
           const raw = await fRes.json();
-          if (Array.isArray(raw) && raw.length >= 2) {
-            return {
-              source: 'Binance Futures',
-              candles: raw.map(k => ({
-                time: Number(k[0]), open: parseFloat(k[1]), high: parseFloat(k[2]), low: parseFloat(k[3]),
-                close: parseFloat(k[4]), volume: parseFloat(k[5]), takerBuyVol: parseFloat(k[9] || parseFloat(k[5]) * 0.5)
-              }))
-            };
+          if (Array.isArray(raw) && raw.length >= 20) {
+            const parsed = raw.map(k => ({
+              time: Number(k[0]), open: parseFloat(k[1]), high: parseFloat(k[2]), low: parseFloat(k[3]),
+              close: parseFloat(k[4]), volume: parseFloat(k[5]), takerBuyVol: parseFloat(k[9] || parseFloat(k[5]) * 0.5)
+            }));
+            if (isValidCandles(parsed)) {
+              return { source: isGold ? 'Binance PAXG Perp Proxy' : 'Binance Futures', candles: parsed };
+            }
           }
         }
       } catch (e) {}
 
-      throw new Error(`Pair "${symbol}" tidak ditemukan di bursa Spot/Futures.`);
+      throw new Error(`Feed valid untuk "${symbol}" tidak tersedia (gagal sanity check/API).`);
     }
 
     async function fetchDerivativesMetrics(symbol, timeframe, candles) {
       const lookbackBars = timeframe === '5m' ? 3 : (timeframe === '15m' ? 2 : 1);
-      const currC = candles[candles.length - 1];
-      const prevC = candles[Math.max(0, candles.length - 1 - lookbackBars)];
+      const closedIdx = Math.max(1, candles.length - 2);
+      const currC = candles[closedIdx];
+      const prevC = candles[Math.max(0, closedIdx - lookbackBars)];
       const priceChangePct = prevC.close > 0 ? ((currC.close - prevC.close) / prevC.close) * 100 : 0;
       const fSym = symbol === 'XAUUSD' ? 'PAXGUSDT' : symbol;
       const bybitPeriodMap = { '5m': '5min', '15m': '15min', '30m': '30min', '1H': '1h' };
@@ -941,27 +1013,27 @@
             const ord = [...list].reverse();
             const lOi = parseFloat(ord[ord.length - 1].openInterest);
             const oOi = parseFloat(ord[Math.max(0, ord.length - 1 - lookbackBars)].openInterest);
-            if (oOi > 0) oiChangePct = ((lOi - oOi) / oOi) * 100;
+            if (Number.isFinite(lOi) && Number.isFinite(oOi) && oOi > 0) oiChangePct = ((lOi - oOi) / oOi) * 100;
           }
         }
       } catch (e) {}
 
       if (oiChangePct === null) {
         try {
-          const res = await fetchWithTimeout(`${FUTURES_BASE}/futures/data/openInterestHist?symbol=${fSym}&period=${binancePeriodMap[timeframe] || '15m'}&limit=4`, 2000);
+          const res = await fetchWithTimeout(`${FUTURES_BASE}/futures/data/openInterestHist?symbol=${fSym}&period=${binancePeriodMap[timeframe] || '15m'}&limit=4`, 2200);
           if (res.ok) {
             const hist = await res.json();
             if (Array.isArray(hist) && hist.length >= 2) {
               const lOi = parseFloat(hist[hist.length - 1].sumOpenInterest);
               const oOi = parseFloat(hist[Math.max(0, hist.length - 1 - lookbackBars)].sumOpenInterest);
-              if (oOi > 0) oiChangePct = ((lOi - oOi) / oOi) * 100;
+              if (Number.isFinite(lOi) && Number.isFinite(oOi) && oOi > 0) oiChangePct = ((lOi - oOi) / oOi) * 100;
             }
           }
         } catch (e) {}
       }
 
-      if (oiChangePct === null) {
-        const rec = candles.slice(-3), old = candles.slice(-15, -3);
+      if (!Number.isFinite(oiChangePct)) {
+        const rec = candles.slice(-4, -1), old = candles.slice(-16, -4);
         const avgO = old.reduce((s, c) => s + c.volume, 0) / Math.max(1, old.length);
         const avgR = rec.reduce((s, c) => s + c.volume, 0) / Math.max(1, rec.length);
         oiChangePct = Math.max(-15, Math.min(15, (avgO > 0 ? (avgR - avgO) / avgO : 0) * 2.5));
@@ -1075,6 +1147,69 @@
       }
       return rfSeries;
     }
+/* =====================================================================
+     * BLOK B — MESIN SINYAL MTF v2.3 (CLOSED CANDLE + ADX + SUPERTREND)
+     * ===================================================================== */
+    function calculateADX(candles, period = 14) {
+      const n = candles.length;
+      if (n < period * 2 + 2) return 0;
+      const tr = [0], plusDm = [0], minusDm = [0];
+      for (let i = 1; i < n; i++) {
+        const upMove = candles[i].high - candles[i - 1].high;
+        const dnMove = candles[i - 1].low - candles[i].low;
+        plusDm.push(upMove > dnMove && upMove > 0 ? upMove : 0);
+        minusDm.push(dnMove > upMove && dnMove > 0 ? dnMove : 0);
+        tr.push(Math.max(
+          candles[i].high - candles[i].low,
+          Math.abs(candles[i].high - candles[i - 1].close),
+          Math.abs(candles[i].low - candles[i - 1].close)
+        ));
+      }
+      let trS = 0, pS = 0, mS = 0;
+      for (let i = 1; i <= period; i++) { trS += tr[i]; pS += plusDm[i]; mS += minusDm[i]; }
+      const dxArr = [];
+      for (let i = period; i < n; i++) {
+        if (i > period) {
+          trS = trS - trS / period + tr[i];
+          pS = pS - pS / period + plusDm[i];
+          mS = mS - mS / period + minusDm[i];
+        }
+        const pDi = trS > 0 ? (100 * pS) / trS : 0;
+        const mDi = trS > 0 ? (100 * mS) / trS : 0;
+        dxArr.push((pDi + mDi) > 0 ? (100 * Math.abs(pDi - mDi)) / (pDi + mDi) : 0);
+      }
+      if (dxArr.length < period) return 0;
+      let adx = dxArr.slice(0, period).reduce((a, b) => a + b, 0) / period;
+      for (let i = period; i < dxArr.length - 1; i++) { // -1 agar stop di candle close
+        adx = (adx * (period - 1) + dxArr[i]) / period;
+      }
+      return adx;
+    }
+
+    function calculateSupertrend(candles, period = 10, mult = 3.0) {
+      const n = candles.length;
+      if (n <= period + 2) return { trend: 0, value: candles[n - 1]?.close || 0 };
+      const highs = candles.map(c => c.high), lows = candles.map(c => c.low), closes = candles.map(c => c.close);
+      const atr = calculateATR(highs, lows, closes, period);
+      let finalUpper = 0, finalLower = 0, trend = 1;
+      for (let i = period; i < n - 1; i++) { // Evaluasi sampai closedIdx (n - 2)
+        const hl2 = (highs[i] + lows[i]) * 0.5;
+        const a = atr[i] || (highs[i] - lows[i]);
+        const bUpper = hl2 + mult * a;
+        const bLower = hl2 - mult * a;
+        if (i === period) {
+          finalUpper = bUpper;
+          finalLower = bLower;
+          trend = closes[i] >= hl2 ? 1 : -1;
+        } else {
+          finalUpper = (bUpper < finalUpper || closes[i - 1] > finalUpper) ? bUpper : finalUpper;
+          finalLower = (bLower > finalLower || closes[i - 1] < finalLower) ? bLower : finalLower;
+          if (trend === -1 && closes[i] > finalUpper) trend = 1;
+          else if (trend === 1 && closes[i] < finalLower) trend = -1;
+        }
+      }
+      return { trend, value: trend === 1 ? finalLower : finalUpper };
+    }
 
     async function fetchSingleSymbolAnalysis() {
       const reqId = ++state.requestId, targetSymbol = state.symbol, targetTf = state.timeframe;
@@ -1092,14 +1227,25 @@
         const deriv = await fetchDerivativesMetrics(targetSymbol, targetTf, mainObj.candles);
         if (reqId !== state.requestId) return;
 
-        const mtf = { tf5m: getQuickTrendBias(res5m.candles), tf15m: getQuickTrendBias(res15m.candles), tf1h: getQuickTrendBias(res1h.candles) };
+        const mtf = {
+          tf5m: getQuickTrendBias(res5m.candles),
+          tf15m: getQuickTrendBias(res15m.candles),
+          tf1h: getQuickTrendBias(res1h.candles)
+        };
         const analysis = analyzeCandlesMTF(targetSymbol, targetTf, mainObj.candles, res5m.candles, mtf, deriv, true, mainObj.source);
 
         state.latestData = analysis;
-        $('statusBanner').classList.add('hidden');
         $('chartLoadingOverlay').classList.add('hidden');
-        $('connectionBadge').textContent = 'MTF + OB FINDER LIVE';
-        $('connectionBadge').className = 'text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+        if (targetSymbol === 'XAUUSD' && !isXauMarketOpen()) {
+          $('connectionBadge').textContent = 'XAUUSD MARKET TUTUP';
+          $('connectionBadge').className = 'text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30';
+          $('statusBannerText').textContent = 'Pasar Forex/Emas tutup (Jumat 21:45 UTC – Minggu 23:00 UTC). Sinyal ditahan agar bebas noise weekend.';
+          $('statusBanner').classList.remove('hidden');
+        } else {
+          $('statusBanner').classList.add('hidden');
+          $('connectionBadge').textContent = 'MTF + OB FINDER v2.3 LIVE';
+          $('connectionBadge').className = 'text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+        }
         renderDashboardData(analysis);
       } catch (err) {
         if (reqId !== state.requestId) return;
@@ -1115,7 +1261,8 @@
 
     function getQuickTrendBias(candles) {
       const closes = candles.map(c => c.close), e20 = calculateEMA(closes, 20), e50 = calculateEMA(closes, 50), rsi = calculateRSI(closes, 14);
-      const i = candles.length - 1, c = closes[i], r = rsi[i] || 50;
+      const i = Math.max(1, candles.length - 2); // Candle close terakhir (selaras v2.3)
+      const c = closes[i], r = rsi[i] || 50;
       if (c > e20[i] && e20[i] > e50[i] && r > 50) return { label: 'BULLISH', score: 1, color: 'text-emerald-400' };
       if (c < e20[i] && e20[i] < e50[i] && r < 50) return { label: 'BEARISH', score: -1, color: 'text-rose-400' };
       if (c > e20[i]) return { label: 'UP REBOUND', score: 0.5, color: 'text-cyan-300' };
@@ -1128,29 +1275,38 @@
       const rsi14 = calculateRSI(closes, 14), bb = calculateBollingerBands(closes, 20, 2), atr14 = calculateATR(highs, lows, closes, 14);
       const goldenWave = calculateFibonacciGoldenWave(candles, 20, 0.5, 0.618);
       const rfSignals = calculateRangeFilterSignals(candles, 23, 2.5);
+      const adx14 = calculateADX(candles, 14);
+      const supertrend = calculateSupertrend(candles, 10, 3.0);
 
-      const liveIdx = candles.length - 1, idx = candles.length - 2;
-      const liveHigh = highs[liveIdx], liveLow = lows[liveIdx], liveClose = closes[liveIdx];
-      const liveEma20 = ema20[liveIdx] || ema20[idx], liveEma50 = ema50[liveIdx] || ema50[idx], liveEma200 = ema200[liveIdx] || ema200[idx];
-      const liveRsi = rsi14[liveIdx] || rsi14[idx] || 50, prevRsi = rsi14[idx] || 50;
-      const currBB = bb[liveIdx] || bb[idx], currAtr = atr14[liveIdx] || atr14[idx] || (liveHigh - liveLow);
-      const currGw = goldenWave[liveIdx], currRf = rfSignals[liveIdx];
+      // Evaluasi indikator pada candle CLOSE terakhir (candles.length - 2), bukan candle berjalan
+      const liveIdx = candles.length - 1;
+      const idx = Math.max(1, candles.length - 2);
+      const prevIdx = Math.max(0, idx - 1);
 
-      let lastRfTrigger = { type: 'NONE', barsAgo: 99, price: liveClose };
-      for (let k = liveIdx; k >= Math.max(0, liveIdx - 30); k--) {
-        if (rfSignals[k].buySignal) { lastRfTrigger = { type: 'BUY', barsAgo: liveIdx - k, price: candles[k].low }; break; }
-        if (rfSignals[k].sellSignal) { lastRfTrigger = { type: 'SELL', barsAgo: liveIdx - k, price: candles[k].high }; break; }
+      const liveClose = closes[liveIdx];
+      const closedHigh = highs[idx], closedLow = lows[idx], closedClose = closes[idx];
+      const cEma20 = ema20[idx] || closedClose, cEma50 = ema50[idx] || closedClose, cEma200 = ema200[idx] || closedClose;
+      const cRsi = rsi14[idx] || 50, prevRsi = rsi14[prevIdx] || 50;
+      const currBB = bb[idx] || { upper: closedClose, middle: closedClose, lower: closedClose };
+      const currAtr = atr14[idx] || Math.max(closedHigh - closedLow, closedClose * 0.002);
+      const currGw = goldenWave[idx], currRf = rfSignals[idx];
+
+      let lastRfTrigger = { type: 'NONE', barsAgo: 99, price: closedClose };
+      for (let k = idx; k >= Math.max(0, idx - 30); k--) {
+        if (rfSignals[k].buySignal) { lastRfTrigger = { type: 'BUY', barsAgo: idx - k, price: candles[k].low }; break; }
+        if (rfSignals[k].sellSignal) { lastRfTrigger = { type: 'SELL', barsAgo: idx - k, price: candles[k].high }; break; }
       }
 
       const gwBuf = currAtr * 0.25;
-      const isInsideGw = (liveLow <= currGw.upper + gwBuf && liveHigh >= currGw.lower - gwBuf) || (liveClose <= currGw.upper + gwBuf && liveClose >= currGw.lower - gwBuf);
+      const isInsideGw = (closedLow <= currGw.upper + gwBuf && closedHigh >= currGw.lower - gwBuf)
+        || (closedClose <= currGw.upper + gwBuf && closedClose >= currGw.lower - gwBuf);
       const isRecentRf = lastRfTrigger.barsAgo <= 3;
 
-      const rec3 = candles.slice(-3);
+      const rec3 = candles.slice(Math.max(0, idx - 2), idx + 1);
       const takerBuyPct = (rec3.reduce((s, c) => s + (c.takerBuyVol || c.volume * 0.5), 0) / (rec3.reduce((s, c) => s + c.volume, 0) || 1)) * 100;
       const decimals = getDynamicDecimals(liveClose);
-      const swings = findStructuralSwings(highs, lows, liveIdx, 60);
-      const orderBlocks = detectOrderBlocks(candles, atr14, liveIdx, decimals);
+      const swings = findStructuralSwings(highs, lows, idx, 60);
+      const orderBlocks = detectOrderBlocks(candles, atr14, idx, decimals);
       const obFinderRaw = includeChartDetails ? calculateOrderBlockFinder(candles, state.obPeriods, state.obThreshold, decimals) : null;
 
       let bullPoints = 50;
@@ -1158,10 +1314,11 @@
       bullPoints += currRf.isBull ? 8 : -8;
       if (lastRfTrigger.type === 'BUY' && lastRfTrigger.barsAgo <= 4) bullPoints += 7;
       if (lastRfTrigger.type === 'SELL' && lastRfTrigger.barsAgo <= 4) bullPoints -= 7;
-      bullPoints += liveClose > liveEma200 ? 6 : -6;
-      bullPoints += liveEma20 > liveEma50 ? 5 : -5;
-      if (liveRsi >= 50 && liveRsi <= 72) bullPoints += liveRsi > prevRsi ? 5 : 3;
-      else if (liveRsi < 50 && liveRsi >= 28) bullPoints -= liveRsi < prevRsi ? 5 : 3;
+      bullPoints += closedClose > cEma200 ? 6 : -6;
+      bullPoints += cEma20 > cEma50 ? 5 : -5;
+      bullPoints += supertrend.trend > 0 ? 5 : (supertrend.trend < 0 ? -5 : 0);
+      if (cRsi >= 50 && cRsi <= 72) bullPoints += cRsi > prevRsi ? 5 : 3;
+      else if (cRsi < 50 && cRsi >= 28) bullPoints -= cRsi < prevRsi ? 5 : 3;
       if (mtf) bullPoints += Math.round(mtf.tf1h.score * 7) + Math.round(mtf.tf15m.score * 4) + Math.round(mtf.tf5m.score * 3);
       if (deriv && deriv.quadrant) bullPoints += deriv.quadrant.bullBias;
       if (takerBuyPct >= 54) bullPoints += 4; else if (takerBuyPct <= 46) bullPoints -= 4;
@@ -1169,31 +1326,53 @@
       const bullishProb = Math.min(94, Math.max(6, Math.round(bullPoints)));
       const bearishProb = 100 - bullishProb;
       const direction = bullishProb >= 50 ? 'BUY' : 'SELL';
-      const isOverext = Math.abs(liveClose - (currGw.upper + currGw.lower) * 0.5) > currAtr * 1.15;
+      const isOverext = Math.abs(closedClose - (currGw.upper + currGw.lower) * 0.5) > currAtr * 1.15;
 
-      let executionType = '', setupType = '', entryPrice = liveClose, pbReminder = {};
+      // Filter anti-whipsaw v2.3 (ADX >= 18 & konfirmasi Supertrend(10,3))
+      const xauClosed = symbol === 'XAUUSD' && !isXauMarketOpen();
+      const atrPct = closedClose > 0 ? (currAtr / closedClose) * 100 : 0;
+      const xauFlatTick = symbol === 'XAUUSD' && atrPct < RISK_CFG.XAUUSD_MIN_ATR_PCT;
+      const stAligned = !RISK_CFG.RF_GW_REQUIRE_ST_CONFIRM || (direction === 'BUY' ? supertrend.trend >= 0 : supertrend.trend <= 0);
+      const adxOk = adx14 >= RISK_CFG.RF_GW_MIN_ADX;
+
+      let executionType = '', setupType = '', entryPrice = closedClose, pbReminder = {};
       const gwMid = roundTo((currGw.upper + currGw.lower) * 0.5, decimals);
 
-      if (direction === 'BUY') {
-        if ((isRecentRf && lastRfTrigger.type === 'BUY' && !isOverext) || (isInsideGw && liveClose >= currRf.filt && !isOverext)) {
+      if (xauClosed || xauFlatTick) {
+        executionType = `${direction} LIMIT`;
+        entryPrice = gwMid;
+        setupType = xauClosed ? 'Pasar Emas Tutup (Weekend)' : `Tick Flat XAU (ATR ${atrPct.toFixed(3)}%)`;
+        pbReminder = {
+          status: 'WAIT',
+          badge: '⏸ DITAHAN v2.3',
+          headline: xauClosed ? 'Pasar XAUUSD Sedang Tutup Akhir Pekan' : `Volatilitas XAUUSD Beku (ATR ${atrPct.toFixed(3)}% < 0.04%)`,
+          detail: 'Jangan eksekusi market saat spread lebar/tick beku. Level di bawah hanya referensi tunggu pasar normal.',
+          colorClass: 'bg-slate-800/70 border-slate-600 text-slate-300'
+        };
+      } else if (direction === 'BUY') {
+        const canBuyNow = ((isRecentRf && lastRfTrigger.type === 'BUY' && !isOverext) || (isInsideGw && closedClose >= currRf.filt && !isOverext)) && stAligned && adxOk;
+        if (canBuyNow) {
           executionType = 'BUY NOW'; entryPrice = liveClose;
-          setupType = isRecentRf ? `RF BUY Bubble (${lastRfTrigger.barsAgo} bar lalu)` : 'Pantulan Zona Golden Wave';
-          pbReminder = { status: 'CONFIRMED', badge: '✅ PULLBACK VALID', headline: `Sinyal BUY Terkonfirmasi di Golden Wave (${formatPrice(currGw.lower, decimals)}–${formatPrice(currGw.upper, decimals)})`, detail: `Harga memantul dari pita Golden Wave (0.5–0.618) dan di atas Range Filter (${formatPrice(currRf.filt, decimals)}).`, colorClass: 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300' };
+          setupType = isRecentRf ? `RF BUY + ST OK (ADX ${adx14.toFixed(0)})` : `Golden Wave Bounce (ADX ${adx14.toFixed(0)})`;
+          pbReminder = { status: 'CONFIRMED', badge: '✅ PULLBACK VALID', headline: `Sinyal BUY Terkonfirmasi di Golden Wave (${formatPrice(currGw.lower, decimals)}–${formatPrice(currGw.upper, decimals)})`, detail: `Closed candle di atas RF (${formatPrice(currRf.filt, decimals)}), Supertrend searah, ADX ${adx14.toFixed(1)}.`, colorClass: 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300' };
         } else if (isInsideGw) {
-          executionType = 'BUY LIMIT'; entryPrice = Math.min(liveClose, roundTo(currGw.upper, decimals)); setupType = 'Di Dalam Zona Golden Wave';
-          pbReminder = { status: 'IN_ZONE', badge: '🎯 DI ZONA GOLDEN WAVE', headline: `Area Pullback Ideal (${formatPrice(currGw.lower, decimals)} – ${formatPrice(currGw.upper, decimals)})`, detail: `Tunggu candle tutup hijau di atas Range Filter (${formatPrice(currRf.filt, decimals)}) atau pasang BUY LIMIT di ${formatPrice(entryPrice, decimals)}.`, colorClass: 'bg-amber-500/15 border-amber-500/50 text-amber-300' };
+          executionType = 'BUY LIMIT'; entryPrice = Math.min(liveClose, roundTo(currGw.upper, decimals));
+          setupType = (!stAligned || !adxOk) ? `Tahan Filter (${!adxOk ? 'ADX ' + adx14.toFixed(0) : 'ST Bear'})` : 'Di Dalam Zona Golden Wave';
+          pbReminder = { status: 'IN_ZONE', badge: '🎯 DI ZONA GOLDEN WAVE', headline: `Area Pullback Ideal (${formatPrice(currGw.lower, decimals)} – ${formatPrice(currGw.upper, decimals)})`, detail: `Menunggu konfirmasi Supertrend BUY & ADX ≥ 18 (saat ini ${adx14.toFixed(1)}). Antre BUY LIMIT di ${formatPrice(entryPrice, decimals)}.`, colorClass: 'bg-amber-500/15 border-amber-500/50 text-amber-300' };
         } else {
           executionType = 'BUY LIMIT'; entryPrice = gwMid < liveClose ? gwMid : roundTo(liveClose - currAtr * 0.45, decimals); setupType = 'Tunggu Pullback ke Golden Wave';
-          pbReminder = { status: 'WAIT', badge: '⏳ TUNGGU PULLBACK', headline: `Harga Terlalu Jauh di Atas Golden Wave (${formatPrice(currGw.upper, decimals)})`, detail: `Jangan FOMO entry pasar sekarang! Tunggu koreksi ke sekitar ${formatPrice(entryPrice, decimals)} sebelum masuk Buy.`, colorClass: 'bg-cyan-500/10 border-cyan-500/40 text-cyan-300' };
+          pbReminder = { status: 'WAIT', badge: '⏳ TUNGGU PULLBACK', headline: `Harga Terlalu Jauh di Atas Golden Wave (${formatPrice(currGw.upper, decimals)})`, detail: `Jangan FOMO entry pasar! Tunggu koreksi ke sekitar ${formatPrice(entryPrice, decimals)} sebelum Buy.`, colorClass: 'bg-cyan-500/10 border-cyan-500/40 text-cyan-300' };
         }
       } else {
-        if ((isRecentRf && lastRfTrigger.type === 'SELL' && !isOverext) || (isInsideGw && liveClose <= currRf.filt && !isOverext)) {
+        const canSellNow = ((isRecentRf && lastRfTrigger.type === 'SELL' && !isOverext) || (isInsideGw && closedClose <= currRf.filt && !isOverext)) && stAligned && adxOk;
+        if (canSellNow) {
           executionType = 'SELL NOW'; entryPrice = liveClose;
-          setupType = isRecentRf ? `RF SELL Bubble (${lastRfTrigger.barsAgo} bar lalu)` : 'Penolakan Zona Golden Wave';
-          pbReminder = { status: 'CONFIRMED', badge: '✅ PULLBACK SHORT VALID', headline: `Sinyal SELL Terkonfirmasi di Golden Wave (${formatPrice(currGw.lower, decimals)}–${formatPrice(currGw.upper, decimals)})`, detail: `Harga tertolak dari pita Golden Wave (0.5–0.618) dan di bawah Range Filter (${formatPrice(currRf.filt, decimals)}).`, colorClass: 'bg-rose-500/15 border-rose-500/50 text-rose-300' };
+          setupType = isRecentRf ? `RF SELL + ST OK (ADX ${adx14.toFixed(0)})` : `Golden Wave Reject (ADX ${adx14.toFixed(0)})`;
+          pbReminder = { status: 'CONFIRMED', badge: '✅ PULLBACK SHORT VALID', headline: `Sinyal SELL Terkonfirmasi di Golden Wave (${formatPrice(currGw.lower, decimals)}–${formatPrice(currGw.upper, decimals)})`, detail: `Closed candle di bawah RF (${formatPrice(currRf.filt, decimals)}), Supertrend searah, ADX ${adx14.toFixed(1)}.`, colorClass: 'bg-rose-500/15 border-rose-500/50 text-rose-300' };
         } else if (isInsideGw) {
-          executionType = 'SELL LIMIT'; entryPrice = Math.max(liveClose, roundTo(currGw.lower, decimals)); setupType = 'Di Dalam Zona Golden Wave';
-          pbReminder = { status: 'IN_ZONE', badge: '🎯 DI ZONA GOLDEN WAVE', headline: `Area Rebound Ideal (${formatPrice(currGw.lower, decimals)} – ${formatPrice(currGw.upper, decimals)})`, detail: `Tunggu penolakan di bawah Range Filter (${formatPrice(currRf.filt, decimals)}) atau pasang SELL LIMIT di ${formatPrice(entryPrice, decimals)}.`, colorClass: 'bg-amber-500/15 border-amber-500/50 text-amber-300' };
+          executionType = 'SELL LIMIT'; entryPrice = Math.max(liveClose, roundTo(currGw.lower, decimals));
+          setupType = (!stAligned || !adxOk) ? `Tahan Filter (${!adxOk ? 'ADX ' + adx14.toFixed(0) : 'ST Bull'})` : 'Di Dalam Zona Golden Wave';
+          pbReminder = { status: 'IN_ZONE', badge: '🎯 DI ZONA GOLDEN WAVE', headline: `Area Rebound Ideal (${formatPrice(currGw.lower, decimals)} – ${formatPrice(currGw.upper, decimals)})`, detail: `Menunggu konfirmasi Supertrend SELL & ADX ≥ 18 (saat ini ${adx14.toFixed(1)}). Antre SELL LIMIT di ${formatPrice(entryPrice, decimals)}.`, colorClass: 'bg-amber-500/15 border-amber-500/50 text-amber-300' };
         } else {
           executionType = 'SELL LIMIT'; entryPrice = gwMid > liveClose ? gwMid : roundTo(liveClose + currAtr * 0.45, decimals); setupType = 'Tunggu Pullback ke Golden Wave';
           pbReminder = { status: 'WAIT', badge: '⏳ TUNGGU REBOUND', headline: `Harga Terlalu Jauh di Bawah Golden Wave (${formatPrice(currGw.lower, decimals)})`, detail: `Hindari Short di dasar harga! Tunggu memantul ke zona 0.5–0.618 di sekitar ${formatPrice(entryPrice, decimals)}.`, colorClass: 'bg-cyan-500/10 border-cyan-500/40 text-cyan-300' };
@@ -1201,20 +1380,25 @@
       }
 
       const marketBias = bullishProb >= 70 ? 'STRONG BULLISH' : (bullishProb >= 50 ? 'BULLISH' : (bearishProb >= 70 ? 'STRONG BEARISH' : 'BEARISH'));
-      const riskSetup = calculateStructuralTargets(direction, entryPrice, currAtr, currBB, swings, orderBlocks, decimals);
+      const riskSetup = calculateStructuralTargets(direction, entryPrice, currAtr, currBB, swings, orderBlocks, decimals, symbol);
       const gwStatusShort = isInsideGw ? 'IN GOLDEN WAVE' : (isRecentRf ? `RF ${lastRfTrigger.type}` : (currGw.isBull ? 'GW BULL' : 'GW BEAR'));
 
       const resObj = {
         symbol, timeframe, dataSource,
-        candleTimeISO: new Date(candles[liveIdx].time).toISOString(),
+        candleTimeISO: new Date(candles[idx].time).toISOString(),
         signal: direction, executionType, setupType, marketBias, decimals, mtf,
+        marketOpen: !xauClosed && !xauFlatTick,
         derivatives: deriv, takerBuyPct: roundTo(takerBuyPct, 1),
         goldenWaveLatest: { upper: roundTo(currGw.upper, decimals), lower: roundTo(currGw.lower, decimals), isBull: currGw.isBull, isInside: isInsideGw, statusShort: gwStatusShort },
         rfLatest: { filt: roundTo(currRf.filt, decimals), isBull: currRf.isBull, lastType: lastRfTrigger.type, barsAgo: lastRfTrigger.barsAgo },
         pullbackReminder: pbReminder,
         probability: { bullish: bullishProb, bearish: bearishProb },
         price: { open: roundTo(opens[idx], decimals), high: roundTo(highs[idx], decimals), low: roundTo(lows[idx], decimals), close: roundTo(closes[idx], decimals), live: roundTo(liveClose, decimals) },
-        indicators: { ema20: roundTo(liveEma20, decimals), ema50: roundTo(liveEma50, decimals), ema200: roundTo(liveEma200, decimals), rsi14: roundTo(liveRsi, 2), atr14: roundTo(currAtr, decimals) },
+        indicators: {
+          ema20: roundTo(cEma20, decimals), ema50: roundTo(cEma50, decimals), ema200: roundTo(cEma200, decimals),
+          rsi14: roundTo(cRsi, 2), atr14: roundTo(currAtr, decimals),
+          adx14: roundTo(adx14, 1), supertrendTrend: supertrend.trend
+        },
         riskManagement: riskSetup
       };
 
@@ -1249,7 +1433,7 @@
           if (bRes.ok) {
             (((await bRes.json()).result || {}).list || []).forEach(t => {
               const sym = t.symbol || '';
-              if (sym.endsWith('USDT') && parseFloat(t.turnover24h || 0) >= 2000000) {
+              if (!isExcludedAlt(sym) && parseFloat(t.turnover24h || 0) >= 2000000) {
                 const pct = parseFloat(t.price24hPcnt || 0) * 100;
                 symbolMap.set(sym, { symbol: sym, base: sym.replace('USDT', ''), lastPrice: parseFloat(t.lastPrice || 0), pct24h: pct, vol: parseFloat(t.turnover24h || 0), chg: Math.abs(pct) });
               }
@@ -1263,10 +1447,9 @@
             if (sRes.ok) {
               const list = await sRes.json();
               if (Array.isArray(list)) {
-                const excl = ['UPUSDT', 'DOWNUSDT', 'BULLUSDT', 'BEARUSDT', 'DOMUSDT', 'USDCUSDT', 'FDUSDUSDT', 'TUSDUSDT', 'PAXGUSDT'];
                 list.forEach(t => {
                   const sym = t.symbol || '';
-                  if (!sym.endsWith('USDT') || excl.some(x => sym.endsWith(x))) return;
+                  if (isExcludedAlt(sym)) return;
                   if (parseFloat(t.quoteVolume || 0) >= 5000000 && !symbolMap.has(sym)) {
                     const pct = parseFloat(t.priceChangePercent || 0);
                     symbolMap.set(sym, { symbol: sym, base: sym.replace('USDT', ''), lastPrice: parseFloat(t.lastPrice || 0), pct24h: pct, vol: parseFloat(t.quoteVolume || 0), chg: Math.abs(pct) });
@@ -1283,7 +1466,7 @@
         updateTopGainersWidget();
         updateTopLosersWidget();
 
-        const allSyms = ['XAUUSD', 'BMTUSDT', 'FRAXUSDT', 'VTHOUSDT', 'LYNUSDT', 'ARKUSDT', 'EDENUSDT', 'RIVERUSDT', ...valid.map(v => v.symbol)];
+        const allSyms = ['XAUUSD', 'BTCUSDT', 'ETHUSDT', 'SOLUSDT', ...valid.map(v => v.symbol)];
         $('futuresSymbolList').innerHTML = Array.from(new Set(allSyms)).map(s => `<option value="${s}"></option>`).join('');
 
         const topVol = [...valid].sort((a, b) => b.vol - a.vol).slice(0, 15);
@@ -1306,7 +1489,7 @@
         state.vsPoints = vsResults.filter(Boolean);
         drawVisualScreenerChart();
 
-        const tableList = state.vsPoints.map(x => x.analysis).filter(r => Math.max(r.probability.bullish, r.probability.bearish) >= 52);
+        const tableList = state.vsPoints.map(x => x.analysis).filter(r => r && r.riskManagement && r.riskManagement.valid && Math.max(r.probability.bullish, r.probability.bearish) >= 52);
         tableList.sort((a, b) => {
           const sA = (a.goldenWaveLatest.isInside ? 120 : 0) + (a.executionType.endsWith('NOW') ? 100 : 0) + Math.max(a.probability.bullish, a.probability.bearish);
           const sB = (b.goldenWaveLatest.isInside ? 120 : 0) + (b.executionType.endsWith('NOW') ? 100 : 0) + Math.max(b.probability.bullish, b.probability.bearish);
@@ -1711,6 +1894,9 @@
       }
     }
 
+    /* =====================================================================
+     * BLOK C — RENDER DASHBOARD, EXPORT ANGKA BERSIH, & TABEL SCREENER
+     * ===================================================================== */
     function renderDashboardData(data) {
       const ind = data.indicators, price = data.price, dec = data.decimals || 2;
       const prob = data.probability || { bullish: 50, bearish: 50 }, liveVal = price.live || price.close;
@@ -1721,7 +1907,7 @@
       $('chartTitleTf').textContent = data.timeframe;
       $('dataSourceTag').textContent = data.dataSource || 'Live';
       $('headerClosePrice').textContent = formatPrice(liveVal, dec);
-      $('candleTimestampLabel').textContent = `Update UTC: ${data.candleTimeISO ? data.candleTimeISO.replace('T', ' ').substring(0, 16) : '--'}`;
+      $('candleTimestampLabel').textContent = `Closed UTC: ${data.candleTimeISO ? data.candleTimeISO.replace('T', ' ').substring(0, 16) : '--'}`;
 
       if (data.chartData && data.chartData.candles.length && state.hoverCandleIdx === null) {
         updateHoverBar(data.chartData.candles[data.chartData.candles.length - 1], dec, data.obFinder);
@@ -1777,21 +1963,50 @@
         : 'my-2.5 p-3 rounded-xl border bg-rose-500/15 border-rose-500/45 flex items-center justify-between';
       $('signalMainText').textContent = execType;
       $('signalMainText').className = `text-2xl font-mono font-extrabold ${isBuy ? 'text-emerald-400' : 'text-rose-400'}`;
-      $('executionModeSub').textContent = isBuy ? (isLim ? 'Antre Koreksi Golden Wave (0.5–0.618)' : 'Konfirmasi RF BUY + Golden Wave') : (isLim ? 'Antre Rebound Golden Wave (0.5–0.618)' : 'Konfirmasi RF SELL + Golden Wave');
-      $('entryTypeLabel').textContent = isBuy ? (isLim ? 'BUY LIMIT (GOLDEN WAVE)' : 'BUY MARKET (SEKARANG)') : (isLim ? 'SELL LIMIT (GOLDEN WAVE)' : 'SELL MARKET (SEKARANG)');
-      $('confluenceSummaryText').textContent = data.marketBias;
+      $('executionModeSub').textContent = isBuy
+        ? (isLim ? 'Antre Koreksi Golden Wave (0.5–0.618)' : 'Konfirmasi RF BUY + Golden Wave + ST')
+        : (isLim ? 'Antre Rebound Golden Wave (0.5–0.618)' : 'Konfirmasi RF SELL + Golden Wave + ST');
+      $('entryTypeLabel').textContent = isBuy
+        ? (isLim ? 'BUY LIMIT (GOLDEN WAVE)' : 'BUY MARKET (SEKARANG)')
+        : (isLim ? 'SELL LIMIT (GOLDEN WAVE)' : 'SELL MARKET (SEKARANG)');
+      const stTxt = ind.supertrendTrend > 0 ? 'ST:BULL' : (ind.supertrendTrend < 0 ? 'ST:BEAR' : 'ST:--');
+      $('confluenceSummaryText').textContent = `${data.marketBias} • ADX ${ind.adx14 ?? '--'} • ${stTxt}`;
 
       const lvl = data.riskManagement;
-      if (lvl) {
+      if (lvl && lvl.valid) {
         $('levelEntry').textContent = formatPrice(lvl.entry, dec);
         $('levelSl').textContent = formatPrice(lvl.stopLoss, dec);
         $('levelTp1').textContent = formatPrice(lvl.tp1, dec);
         $('levelTp2').textContent = formatPrice(lvl.tp2, dec);
         $('levelTp3').textContent = formatPrice(lvl.tp3, dec);
-        $('slDistanceLabel').textContent = `Risk: ${formatPrice(lvl.atrRiskPoints, dec)} pts`;
+        $('slDistanceLabel').textContent = `Risk: ${formatPrice(lvl.atrRiskPoints, dec)} pts (${lvl.slPct.toFixed(2)}%)`;
         $('tp1MethodLabel').textContent = lvl.tp1Label;
         $('tp2MethodLabel').textContent = lvl.tp2Label;
         $('tp3MethodLabel').textContent = lvl.tp3Label;
+
+        // Ekspos payload numerik bersih agar quantpulse-bridge.js tidak perlu scrape teks DOM
+        window.QUANTPULSE_LAST_SIGNAL = {
+          symbol: data.symbol,
+          timeframe: data.timeframe,
+          direction: data.signal,
+          execType: isLim ? 'LIMIT' : 'NOW',
+          source: data.dataSource || 'Live',
+          signalPrice: liveVal,
+          entry: lvl.entry,
+          sl: lvl.stopLoss,
+          tp1: lvl.tp1,
+          tp2: lvl.tp2,
+          tp3: lvl.tp3,
+          rr1: lvl.rr1,
+          rr2: lvl.rr2,
+          rr3: lvl.rr3,
+          slPct: lvl.slPct,
+          valid: true
+        };
+      } else {
+        ['levelEntry', 'levelSl', 'levelTp1', 'levelTp2', 'levelTp3'].forEach(id => { $(id).textContent = '--'; });
+        $('slDistanceLabel').textContent = lvl?.reason || 'Menunggu validasi level';
+        window.QUANTPULSE_LAST_SIGNAL = { valid: false, reason: lvl?.reason || 'Level tidak valid' };
       }
 
       updatePositionCalculator();
@@ -1806,7 +2021,10 @@
         if (state.screenerFilter === 'BEAR') return item.signal === 'SELL';
         return true;
       });
-      if (!filtered.length) { tbody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-slate-500">Belum ada pair pada filter ini.</td></tr>`; return; }
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-slate-500">Belum ada pair pada filter ini.</td></tr>`;
+        return;
+      }
 
       tbody.innerHTML = filtered.map(item => {
         const dec = item.decimals || 2, p = item.probability || { bullish: 50, bearish: 50 }, isBuy = item.signal === 'BUY';
@@ -1818,13 +2036,16 @@
           <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${q.badgeClass}">${q.label}</span></td>
           <td class="py-2.5 px-3 text-center"><span class="text-emerald-400 font-bold">▲${p.bullish}%</span> / <span class="text-rose-400 font-bold">▼${p.bearish}%</span></td>
           <td class="py-2.5 px-3 text-right text-slate-300">${formatPrice(item.price.live || item.price.close, dec)}</td>
-          <td class="py-2.5 px-3 text-right font-bold text-cyan-300">${formatPrice(lvl.entry, dec)}</td>
-          <td class="py-2.5 px-3 text-right text-rose-400">${formatPrice(lvl.stopLoss, dec)}</td>
-          <td class="py-2.5 px-3 text-right text-emerald-400">${formatPrice(lvl.tp1, dec)}</td>
+          <td class="py-2.5 px-3 text-right font-bold text-cyan-300">${lvl?.valid ? formatPrice(lvl.entry, dec) : '--'}</td>
+          <td class="py-2.5 px-3 text-right text-rose-400">${lvl?.valid ? formatPrice(lvl.stopLoss, dec) : '--'}</td>
+          <td class="py-2.5 px-3 text-right text-emerald-400">${lvl?.valid ? formatPrice(lvl.tp1, dec) : '--'}</td>
         </tr>`;
       }).join('');
     }
 
+    /* =====================================================================
+     * BLOK D — RISK PLAN v2.3, STRUKTUR, TRADINGVIEW FIX, & UTILITAS
+     * ===================================================================== */
     function handleRowClick(sym) { selectSymbol(sym); window.scrollTo({ top: 0, behavior: 'smooth' }); }
 
     function detectOrderBlocks(candles, atrArr, endIdx, decimals) {
@@ -1838,12 +2059,16 @@
           demandZones.push({ top: roundTo(Math.max(c0.open, c1.open), decimals), bottom: roundTo(c0.low, decimals) });
         }
       }
-      return { supplyZones: supplyZones.sort((a, b) => a.bottom - b.bottom).slice(0, 2), demandZones: demandZones.sort((a, b) => b.top - a.top).slice(0, 2) };
+      return {
+        supplyZones: supplyZones.sort((a, b) => a.bottom - b.bottom).slice(0, 2),
+        demandZones: demandZones.sort((a, b) => b.top - a.top).slice(0, 2)
+      };
     }
 
     function generateFutureProjectionWave(liveP, entryP, execType, riskSetup, atr, dec) {
       const pts = [roundTo(liveP, dec)], isUp = execType.startsWith('BUY'), isLim = execType.endsWith('LIMIT');
-      const tp1 = riskSetup.tp1, tp2 = riskSetup.tp2, piv = isLim ? entryP : (isUp ? liveP - atr * 0.12 : liveP + atr * 0.12);
+      const tp1 = riskSetup.tp1 || liveP, tp2 = riskSetup.tp2 || liveP;
+      const piv = isLim ? entryP : (isUp ? liveP - atr * 0.12 : liveP + atr * 0.12);
       for (let s = 1; s <= 24; s++) {
         const t = s / 24;
         const base = t <= 0.25 ? liveP + (piv - liveP) * Math.sin((t / 0.25) * Math.PI * 0.5)
@@ -1862,24 +2087,63 @@
       return { swingHighs: sh.sort((a, b) => a - b), swingLows: sl.sort((a, b) => b - a) };
     }
 
-    function calculateStructuralTargets(direction, entry, atr, bb, swings, orderBlocks, dec) {
-      const minR = atr * 1.1, maxR = atr * 2.1, defR = atr * 1.4;
+    // Diselaraskan dengan buildRiskPlan() + MIN_SL_PCT / MAX_SL_PCT di kode-v2.3.gs.txt
+    function calculateStructuralTargets(direction, entry, atr, bb, swings, orderBlocks, dec, symbol = 'BTCUSDT') {
+      const cls = getAssetClass(symbol);
+      const minFloor = entry * ((RISK_CFG.MIN_SL_PCT[cls] || 0.35) / 100);
+      const maxCap = entry * ((RISK_CFG.MAX_SL_PCT[cls] || 2.50) / 100);
+      const safeAtr = Math.max(atr || 0, minFloor * 0.6);
+      const minR = Math.max(safeAtr * 1.1, minFloor);
+      const maxR = Math.min(safeAtr * 2.4, maxCap);
+      const defR = Math.min(Math.max(safeAtr * 1.4, minFloor), maxCap);
+
+      let slPrice, risk, tp1, tp2, tp3, tp2Cand, tp3Cand;
       if (direction === 'BUY') {
         const slLvl = swings.swingLows.find(s => (entry - s) >= minR && (entry - s) <= maxR);
-        const slPrice = slLvl ? slLvl - atr * 0.15 : entry - defR;
-        const risk = Math.max(atr * 0.75, entry - slPrice);
-        const cands = [...(orderBlocks.supplyZones || []).map(z => z.bottom), ...swings.swingHighs, bb.upper].filter(l => l > entry).sort((a, b) => a - b);
-        const tp2 = cands.find(l => (l - entry) >= risk * 1.5 && (l - entry) <= risk * 2.7);
-        const tp3 = cands.find(l => (l - entry) > risk * 2.7 && (l - entry) <= risk * 4.0);
-        return { entry: roundTo(entry, dec), stopLoss: roundTo(slPrice, dec), tp1: roundTo(entry + risk, dec), tp2: roundTo(tp2 || entry + risk * 2, dec), tp3: roundTo(tp3 || entry + risk * 2.618, dec), tp1Label: '1:1 Secure + BEP', tp2Label: tp2 ? 'Supply / Swing High' : '2.0x Structural RR', tp3Label: tp3 ? 'Major Supply Zone' : 'Fib 1.618 Ext', atrRiskPoints: roundTo(risk, dec) };
+        slPrice = slLvl ? slLvl - safeAtr * 0.15 : entry - defR;
+        risk = Math.min(maxCap, Math.max(safeAtr * 0.7, minFloor, entry - slPrice));
+        slPrice = entry - risk;
+        const cands = [...(orderBlocks.supplyZones || []).map(z => z.bottom), ...swings.swingHighs, bb?.upper].filter(l => Number.isFinite(l) && l > entry).sort((a, b) => a - b);
+        tp2Cand = cands.find(l => (l - entry) >= risk * 1.6 && (l - entry) <= risk * 2.6);
+        tp3Cand = cands.find(l => (l - entry) > risk * 2.6 && (l - entry) <= risk * 4.0);
+        tp1 = entry + risk * 1.0;
+        tp2 = tp2Cand && tp2Cand > tp1 ? tp2Cand : entry + risk * 2.0;
+        tp3 = tp3Cand && tp3Cand > tp2 ? tp3Cand : entry + risk * 3.0;
+      } else {
+        const shLvl = swings.swingHighs.find(s => (s - entry) >= minR && (s - entry) <= maxR);
+        slPrice = shLvl ? shLvl + safeAtr * 0.15 : entry + defR;
+        risk = Math.min(maxCap, Math.max(safeAtr * 0.7, minFloor, slPrice - entry));
+        slPrice = entry + risk;
+        const cands = [...(orderBlocks.demandZones || []).map(z => z.top), ...swings.swingLows, bb?.lower].filter(l => Number.isFinite(l) && l < entry).sort((a, b) => b - a);
+        tp2Cand = cands.find(l => (entry - l) >= risk * 1.6 && (entry - l) <= risk * 2.6);
+        tp3Cand = cands.find(l => (entry - l) > risk * 2.6 && (entry - l) <= risk * 4.0);
+        tp1 = entry - risk * 1.0;
+        tp2 = tp2Cand && tp2Cand < tp1 ? tp2Cand : entry - risk * 2.0;
+        tp3 = tp3Cand && tp3Cand < tp2 ? tp3Cand : entry - risk * 3.0;
       }
-      const shLvl = swings.swingHighs.find(s => (s - entry) >= minR && (s - entry) <= maxR);
-      const slPrice = shLvl ? shLvl + atr * 0.15 : entry + defR;
-      const risk = Math.max(atr * 0.75, slPrice - entry);
-      const cands = [...(orderBlocks.demandZones || []).map(z => z.top), ...swings.swingLows, bb.lower].filter(l => l < entry).sort((a, b) => b - a);
-      const tp2 = cands.find(l => (entry - l) >= risk * 1.5 && (entry - l) <= risk * 2.7);
-      const tp3 = cands.find(l => (entry - l) > risk * 2.7 && (entry - l) <= risk * 4.0);
-      return { entry: roundTo(entry, dec), stopLoss: roundTo(slPrice, dec), tp1: roundTo(entry - risk, dec), tp2: roundTo(tp2 || entry - risk * 2, dec), tp3: roundTo(tp3 || entry - risk * 2.618, dec), tp1Label: '1:1 Secure + BEP', tp2Label: tp2 ? 'Demand / Swing Low' : '2.0x Structural RR', tp3Label: tp3 ? 'Major Demand Zone' : 'Fib 1.618 Ext', atrRiskPoints: roundTo(risk, dec) };
+
+      const rE = roundTo(entry, dec), rSL = roundTo(slPrice, dec);
+      const rTP1 = roundTo(tp1, dec), rTP2 = roundTo(tp2, dec), rTP3 = roundTo(tp3, dec);
+      const check = sanitizeRiskPlan(symbol, direction, rE, rSL, rTP1, rTP2, rTP3);
+      const finalRisk = Math.abs(rE - rSL);
+
+      return {
+        valid: check.valid,
+        reason: check.reason || '',
+        entry: rE,
+        stopLoss: rSL,
+        tp1: rTP1,
+        tp2: rTP2,
+        tp3: rTP3,
+        rr1: finalRisk > 0 ? roundTo(Math.abs(rTP1 - rE) / finalRisk, 2) : 0,
+        rr2: finalRisk > 0 ? roundTo(Math.abs(rTP2 - rE) / finalRisk, 2) : 0,
+        rr3: finalRisk > 0 ? roundTo(Math.abs(rTP3 - rE) / finalRisk, 2) : 0,
+        slPct: check.slPct || roundTo((finalRisk / Math.max(rE, 1e-9)) * 100, 2),
+        tp1Label: '50% + SL→BEP (1:1)',
+        tp2Label: tp2Cand ? (direction === 'BUY' ? '30% Supply / Swing High' : '30% Demand / Swing Low') : '30% Trail TP1 (2.0R)',
+        tp3Label: tp3Cand ? (direction === 'BUY' ? '20% Major Supply' : '20% Major Demand') : '20% Runner (3.0R)',
+        atrRiskPoints: roundTo(finalRisk, dec)
+      };
     }
 
     function calculateEMA(values, period) {
@@ -1958,7 +2222,8 @@
     }
 
     function renderTradingViewChart(symbol, timeframe) {
-      const tvSym = symbol === 'XAUUSD' ? 'OANDA:XAUUSD' : `BYBIT:${symbol}.P`;
+      // Fix v2.3: pakai BINANCE:${symbol}.P sesuai kode-v2.3.gs.txt
+      const tvSym = symbol === 'XAUUSD' ? 'OANDA:XAUUSD' : `BINANCE:${symbol}.P`;
       const tvIv = { '5m': '5', '15m': '15', '30m': '30', '1H': '60' }[timeframe] || '15';
       $('tv_chart_container').innerHTML = '';
       if (typeof TradingView !== 'undefined') {
@@ -1967,33 +2232,55 @@
     }
 
     function updatePositionCalculator() {
-      const riskUsd = (parseFloat($('accountBalanceInput').value) || 0) * ((parseFloat($('riskPercentInput').value) || 0) / 100);
+      const riskUsd = Math.max(0, parseFloat($('accountBalanceInput').value) || 0) * (Math.max(0, parseFloat($('riskPercentInput').value) || 0) / 100);
       $('calcRiskUsd').textContent = `$${riskUsd.toFixed(2)}`;
-      if (!state.latestData || !state.latestData.riskManagement || !state.latestData.riskManagement.atrRiskPoints) return;
-      const units = riskUsd / state.latestData.riskManagement.atrRiskPoints;
-      if (state.symbol === 'XAUUSD') { $('calcUnitLabel').textContent = 'Ukuran Lot (XAU)'; $('calcPositionSize').textContent = `${(units / 100).toFixed(2)} Lot`; }
-      else { const coin = state.symbol.replace('USDT', ''); $('calcUnitLabel').textContent = `Posisi (${coin})`; $('calcPositionSize').textContent = `${units.toFixed(3)} ${coin}`; }
+      const rm = state.latestData && state.latestData.riskManagement;
+      if (!rm || !rm.valid || !Number.isFinite(rm.atrRiskPoints) || rm.atrRiskPoints <= 0) {
+        $('calcPositionSize').textContent = '--';
+        return;
+      }
+      const units = riskUsd / rm.atrRiskPoints;
+      if (!Number.isFinite(units)) { $('calcPositionSize').textContent = '--'; return; }
+      if (state.symbol === 'XAUUSD') {
+        $('calcUnitLabel').textContent = 'Ukuran Lot (XAU)';
+        $('calcPositionSize').textContent = `${Math.max(0.01, units / 100).toFixed(2)} Lot`;
+      } else {
+        const coin = state.symbol.replace('USDT', '');
+        $('calcUnitLabel').textContent = `Posisi (${coin})`;
+        $('calcPositionSize').textContent = `${units.toFixed(3)} ${coin}`;
+      }
     }
 
     function copySignalToClipboard() {
-      if (!state.latestData) return;
-      const d = state.latestData, p = d.probability || { bullish: 50, bearish: 50 }, gw = d.goldenWaveLatest || {}, ob = d.obFinder || {};
-      const bullOb = ob.latestBull ? `${formatPrice(ob.latestBull.low, d.decimals)} – ${formatPrice(ob.latestBull.high, d.decimals)}` : '-';
-      const bearOb = ob.latestBear ? `${formatPrice(ob.latestBear.low, d.decimals)} – ${formatPrice(ob.latestBear.high, d.decimals)}` : '-';
+      if (!state.latestData || !state.latestData.riskManagement?.valid) return;
+      const d = state.latestData, lv = d.riskManagement, p = d.probability || { bullish: 50, bearish: 50 };
+      const gw = d.goldenWaveLatest || {}, ob = d.obFinder || {}, dec = d.decimals || 2;
+      const bullOb = ob.latestBull ? `${formatPrice(ob.latestBull.low, dec)} – ${formatPrice(ob.latestBull.high, dec)}` : '-';
+      const bearOb = ob.latestBear ? `${formatPrice(ob.latestBear.low, dec)} – ${formatPrice(ob.latestBear.high, dec)}` : '-';
       const text = [
-        `📊 QUANTPULSE GOLDEN WAVE + OB — #${d.symbol} (${d.timeframe})`,
+        `📊 QUANTPULSE GOLDEN WAVE v2.3 — #${d.symbol} (${d.timeframe})`,
+        `Feed        : ${d.dataSource} | ADX ${d.indicators?.adx14 ?? '--'}`,
         `Probabilitas: Naik ${p.bullish}% | Turun ${p.bearish}%`,
-        `Golden Wave : ${formatPrice(gw.lower, d.decimals)} – ${formatPrice(gw.upper, d.decimals)}`,
+        `Golden Wave : ${formatPrice(gw.lower, dec)} – ${formatPrice(gw.upper, dec)}`,
         `Bullish OB  : ${bullOb}`,
         `Bearish OB  : ${bearOb}`,
         `Aksi  : ${d.executionType} (${d.setupType})`,
-        `Entry : ${$('levelEntry').textContent}`,
-        `SL    : ${$('levelSl').textContent}`,
-        `TP 1  : ${$('levelTp1').textContent}`,
-        `TP 2  : ${$('levelTp2').textContent}`,
-        `TP 3  : ${$('levelTp3').textContent}`
+        `Entry : ${formatPrice(lv.entry, dec)}`,
+        `SL    : ${formatPrice(lv.stopLoss, dec)} (${lv.slPct.toFixed(2)}%)`,
+        `TP 1  : ${formatPrice(lv.tp1, dec)} (1:${lv.rr1})`,
+        `TP 2  : ${formatPrice(lv.tp2, dec)} (1:${lv.rr2})`,
+        `TP 3  : ${formatPrice(lv.tp3, dec)} (1:${lv.rr3})`
       ].join('\n');
-      navigator.clipboard.writeText(text).then(() => { $('copyBtnText').textContent = 'Copied!'; setTimeout(() => $('copyBtnText').textContent = 'Copy Signal', 2000); });
+      const done = () => { $('copyBtnText').textContent = 'Copied!'; setTimeout(() => { $('copyBtnText').textContent = 'Copy Signal'; }, 2000); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(() => {
+          const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+          document.execCommand('copy'); ta.remove(); done();
+        });
+      } else {
+        const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+        document.execCommand('copy'); ta.remove(); done();
+      }
     }
 
     function startAutoRefreshTimer() {
