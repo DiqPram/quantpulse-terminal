@@ -2,8 +2,8 @@
 (() => {
   const CONFIG = {
     CONTAINER_ID: 'qp-orion-screener',
-    GAS_WEBHOOK_URL: 'https://script.google.com/macros/s/GANTI_URL_DEPLOY_TRADINGBOT/exec',
-    WEBHOOK_SECRET: 'GANTI_SECRET_UNIK_ANDA',
+    GAS_WEBHOOK_URL: 'https://script.google.com/macros/s/AKfycbyc1u7sY5DOqSz5pzM4uPAF9DbtYrzwySFgoYMmgUb8ER5zjyigK-MpDnMkZ47Vu6Xj/exec',
+    WEBHOOK_SECRET: '1E0VrFcI5uaxd6klyQxXmiz426Nt3qd96OOyLCoK2dZ2fM8fvoofnLltt',
     BINANCE_FAPI_BASE: 'https://fapi.binance.com', // Opsional: ganti ke URL Cloudflare Worker Anda bila ISP blokir fapi
     BINANCE_WS_URL: 'wss://fstream.binance.com/market/stream?streams=!miniTicker@arr/!markPrice@arr@1s',
     HYPERLIQUID_INFO_URL: 'https://api.hyperliquid.xyz/info',
