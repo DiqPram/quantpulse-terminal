@@ -28,16 +28,18 @@
     }
     .brand { font-weight: 700; font-size: 14px; color: #38bdf8; }
     .controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-    select, button {
+    input[type="text"], select, button {
       background: #1f2937;
       color: #f8fafc;
       border: 1px solid #374151;
       border-radius: 6px;
       padding: 5px 10px;
       font-size: 12px;
-      cursor: pointer;
     }
-    select:focus, button:hover { border-color: #38bdf8; outline: none; }
+    input[type="text"] { width: 155px; text-transform: uppercase; }
+    input[type="text"]::placeholder { text-transform: none; color: #94a3b8; }
+    select, button { cursor: pointer; }
+    input:focus, select:focus, button:hover { border-color: #38bdf8; outline: none; }
     .status-badge {
       font-size: 11px;
       padding: 4px 8px;
@@ -50,15 +52,51 @@
       position: relative;
       flex: 1;
       width: 100%;
-      min-height: 360px;
+      min-height: 380px;
+      overflow: hidden;
     }
     #chart { width: 100%; height: 100%; }
 
-    /* Tabel Winrate ala pojok kanan atas pada gambar referensi */
+    /* Layer overlay untuk kotak label Entry / TP1 / TP2 / SL */
+    #label-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      overflow: hidden;
+    }
+    .signal-box {
+      position: absolute;
+      transform: translate(-50%, 0);
+      font-size: 9.5px;
+      line-height: 1.28;
+      padding: 4px 6px;
+      border-radius: 5px;
+      color: #ffffff;
+      font-weight: 600;
+      white-space: nowrap;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+    .signal-box.buy {
+      background: rgba(16, 185, 129, 0.94);
+    }
+    .signal-box.sell {
+      background: rgba(239, 68, 68, 0.94);
+    }
+    .signal-box .sig-title {
+      font-weight: 800;
+      font-size: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.25);
+      margin-bottom: 2px;
+      padding-bottom: 1px;
+    }
+
+    /* Tabel Winrate pojok kanan atas */
     .stats-panel {
       position: absolute;
       top: 12px;
-      right: 76px;
+      right: 84px;
       z-index: 20;
       background: rgba(15, 23, 34, 0.92);
       border: 1px solid #334155;
@@ -66,7 +104,7 @@
       padding: 6px 8px;
       font-size: 11px;
       backdrop-filter: blur(4px);
-      min-width: 170px;
+      min-width: 175px;
     }
     .stats-panel table { width: 100%; border-collapse: collapse; text-align: center; }
     .stats-panel th, .stats-panel td {
@@ -78,7 +116,7 @@
     .win { color: #10b981; font-weight: 700; }
     .loss { color: #ef4444; font-weight: 700; }
 
-    /* Legend & Arah Blok Awal */
+    /* Info Blok Merah & Hijau kiri atas */
     .zone-info {
       position: absolute;
       top: 12px;
@@ -90,15 +128,16 @@
       padding: 8px 10px;
       font-size: 11px;
       line-height: 1.45;
-      max-width: 240px;
+      max-width: 245px;
     }
     .dot-red { display: inline-block; width: 9px; height: 9px; background: rgba(239,68,68,0.65); border: 1px solid #ef4444; border-radius: 2px; margin-right: 4px; }
     .dot-green { display: inline-block; width: 9px; height: 9px; background: rgba(16,185,129,0.65); border: 1px solid #10b981; border-radius: 2px; margin-right: 4px; }
     .bias-text { margin-top: 4px; font-weight: 700; }
 
     @media (max-width: 640px) {
-      .stats-panel { right: 8px; top: auto; bottom: 32px; font-size: 10px; min-width: 145px; }
-      .zone-info { font-size: 10px; padding: 6px 8px; max-width: 185px; }
+      .stats-panel { right: 8px; top: auto; bottom: 32px; font-size: 10px; min-width: 150px; }
+      .zone-info { font-size: 10px; padding: 6px 8px; max-width: 190px; }
+      input[type="text"] { width: 120px; }
     }
   </style>
 </head>
@@ -107,19 +146,22 @@
   <div class="topbar">
     <div class="brand">⚡ QuantPulse — Indikator Zona Akurat (Real-Time)</div>
     <div class="controls">
-      <select id="symbolSelect">
-        <option value="BTCUSDT" selected>BTCUSDT</option>
-        <option value="ETHUSDT">ETHUSDT</option>
-        <option value="SOLUSDT">SOLUSDT</option>
-        <option value="XRPUSDT">XRPUSDT</option>
-        <option value="PAXGUSDT">PAXGUSDT (Gold)</option>
-      </select>
+      <input type="text" id="symbolInput" list="symbolList" value="BTCUSDT" placeholder="Cari coin (mis. SOL)" />
+      <datalist id="symbolList">
+        <option value="BTCUSDT"></option>
+        <option value="ETHUSDT"></option>
+        <option value="SOLUSDT"></option>
+        <option value="XRPUSDT"></option>
+        <option value="BNBUSDT"></option>
+      </datalist>
       <select id="tfSelect">
-        <option value="5m">5m</option>
-        <option value="15m" selected>15m</option>
+        <option value="1m">1m</option>
+        <option value="5m" selected>5m</option>
+        <option value="15m">15m</option>
         <option value="1h">1h</option>
+        <option value="4h">4h</option>
       </select>
-      <button id="reloadBtn">Muat Ulang</button>
+      <button id="reloadBtn">Analisa</button>
       <span class="status-badge" id="wsStatus">● Menghubungkan...</span>
     </div>
   </div>
@@ -144,20 +186,22 @@
       </table>
     </div>
 
+    <div id="label-layer"></div>
     <div id="chart"></div>
   </div>
 
   <script>
     const chartEl = document.getElementById('chart');
+    const labelLayer = document.getElementById('label-layer');
     const wsStatusEl = document.getElementById('wsStatus');
-    const symbolSelect = document.getElementById('symbolSelect');
+    const symbolInput = document.getElementById('symbolInput');
+    const symbolListEl = document.getElementById('symbolList');
     const tfSelect = document.getElementById('tfSelect');
     const reloadBtn = document.getElementById('reloadBtn');
 
     let ws = null;
     let candles = [];
-    let currentRedBand = null;   // { top, bottom }
-    let currentGreenBand = null; // { top, bottom }
+    let signals = []; // menyimpan objek sinyal untuk kotak overlay
     let zonePriceLines = [];
 
     const chart = LightweightCharts.createChart(chartEl, {
@@ -177,7 +221,6 @@
       wickUpColor: '#10b981', wickDownColor: '#ef4444',
     });
 
-    // Series area blok merah (Supply) & blok hijau (Demand) yang tampil duluan
     const redTopSeries = chart.addBaselineSeries({
       baseValue: { type: 'price', price: 0 },
       topFillColor1: 'rgba(239, 68, 68, 0.24)',
@@ -207,7 +250,8 @@
     function fmt(p) {
       if (p >= 1000) return p.toFixed(2);
       if (p >= 1) return p.toFixed(4);
-      return p.toFixed(6);
+      if (p >= 0.01) return p.toFixed(5);
+      return p.toFixed(7);
     }
 
     function clearZoneLines() {
@@ -215,30 +259,72 @@
       zonePriceLines = [];
     }
 
-    /**
-     * Hitung Blok Merah (Supply/Resistance) & Blok Hijau (Demand/Support)
-     * menggunakan rentang sesi sebelumnya (High-Low lookback) sehingga
-     * blok warna langsung tampil SEBELUM sinyal BUY/SELL muncul.
-     */
+    /** Muat SEMUA pair USDT Perpetual aktif dari Binance Futures */
+    async function loadAllSymbols() {
+      try {
+        const res = await fetch('https://fapi.binance.com/fapi/v1/exchangeInfo');
+        const info = await res.json();
+        const syms = info.symbols
+          .filter(s => s.quoteAsset === 'USDT' && s.contractType === 'PERPETUAL' && s.status === 'TRADING')
+          .map(s => s.symbol)
+          .sort();
+        if (syms.length > 0) {
+          symbolListEl.innerHTML = syms.map(s => `<option value="${s}"></option>`).join('');
+        }
+      } catch (e) {
+        console.warn('Gagal memuat daftar semua coin:', e);
+      }
+    }
+
+    /** Render kotak label TP1 / TP2 / SL langsung di atas chart */
+    function renderSignalBoxes() {
+      labelLayer.innerHTML = '';
+      if (!signals.length) return;
+
+      const wrapperW = chartEl.clientWidth - 70;
+      const wrapperH = chartEl.clientHeight;
+      // Tampilkan maksimal 6 sinyal terakhir agar chart tetap bersih & tidak bertumpuk
+      const recentSignals = signals.slice(-6);
+
+      recentSignals.forEach(sig => {
+        const x = chart.timeScale().timeToCoordinate(sig.time);
+        const y = candleSeries.priceToCoordinate(sig.side === 'BUY' ? sig.low : sig.high);
+        if (x === null || y === null || x < 30 || x > wrapperW) return;
+
+        const box = document.createElement('div');
+        box.className = `signal-box ${sig.side === 'BUY' ? 'buy' : 'sell'}`;
+        box.style.left = `${x}px`;
+
+        if (sig.side === 'BUY') {
+          box.style.top = `${Math.min(wrapperH - 92, y + 12)}px`;
+        } else {
+          box.style.top = `${Math.max(58, y - 74)}px`;
+        }
+
+        box.innerHTML = `
+          <div class="sig-title">${sig.side} @ ${fmt(sig.entry)}</div>
+          <div>TP1: ${fmt(sig.tp1)}</div>
+          <div>TP2: ${fmt(sig.tp2)}</div>
+          <div>SL : ${fmt(sig.sl)}</div>
+        `;
+        labelLayer.appendChild(box);
+      });
+    }
+
     function computeAndRenderZones() {
       if (candles.length < 30) return;
 
-      const lookback = 24; // 24 bar terakhir untuk membentuk blok sesi aktif
+      const lookback = 24;
       const baseSlice = candles.slice(-lookback - 1, -1);
       const hi = Math.max(...baseSlice.map(c => c.high));
       const lo = Math.min(...baseSlice.map(c => c.low));
       const range = Math.max(hi - lo, hi * 0.002);
 
-      // Blok Merah = area 25% teratas; Blok Hijau = area 25% terbawah
       const redBottom = hi - range * 0.28;
       const redTop = hi + range * 0.06;
       const greenTop = lo + range * 0.28;
       const greenBottom = lo - range * 0.06;
 
-      currentRedBand = { top: redTop, bottom: redBottom };
-      currentGreenBand = { top: greenTop, bottom: greenBottom };
-
-      // Plot blok merah & hijau sepanjang chart agar langsung terlihat duluan
       redTopSeries.applyOptions({ baseValue: { type: 'price', price: redBottom } });
       greenBottomSeries.applyOptions({ baseValue: { type: 'price', price: greenTop } });
 
@@ -256,25 +342,28 @@
       document.getElementById('redRange').textContent = `${fmt(redBottom)} – ${fmt(redTop)}`;
       document.getElementById('greenRange').textContent = `${fmt(greenBottom)} – ${fmt(greenTop)}`;
 
-      // Update arah real-time berdasarkan posisi harga live terhadap blok
       const last = candles[candles.length - 1].close;
       const biasEl = document.getElementById('biasStatus');
       if (last >= redBottom) {
-        biasEl.innerHTML = '🔴 Arah: Harga di <b>BLOK MERAH</b> — Siaga <b>TURUN (SELL)</b>';
+        biasEl.innerHTML = '🔴 Arah: Di <b>BLOK MERAH</b> — Siaga <b>TURUN (SELL)</b>';
         biasEl.style.color = '#f87171';
       } else if (last <= greenTop) {
-        biasEl.innerHTML = '🟢 Arah: Harga di <b>BLOK HIJAU</b> — Siaga <b>NAIK (BUY)</b>';
+        biasEl.innerHTML = '🟢 Arah: Di <b>BLOK HIJAU</b> — Siaga <b>NAIK (BUY)</b>';
         biasEl.style.color = '#34d399';
       } else {
         biasEl.innerHTML = '⚪ Arah: Di tengah zona — Tunggu masuk Blok Merah/Hijau';
         biasEl.style.color = '#cbd5e1';
       }
 
-      // Hitung marker sinyal BUY/SELL historis & statistik Winrate (TP 1:1.5, SL 1x)
       const markers = [];
+      signals = [];
       let bWin = 0, bLoss = 0, sWin = 0, sLoss = 0;
+      let lastSigIdx = -99;
 
       for (let i = lookback; i < candles.length - 1; i++) {
+        // Jarak minimal 6 candle antar sinyal agar kotak label rapi tidak menumpuk
+        if (i - lastSigIdx < 6) continue;
+
         const prev = candles.slice(i - lookback, i);
         const pHi = Math.max(...prev.map(c => c.high));
         const pLo = Math.min(...prev.map(c => c.low));
@@ -285,45 +374,41 @@
         const bar = candles[i];
         const prevBar = candles[i - 1];
 
-        // Sinyal BUY saat harga menyentuh Blok Hijau & candle balik naik (bullish)
         if (bar.low <= gTop && bar.close > bar.open && prevBar.close <= prevBar.open) {
-          markers.push({
-            time: bar.time,
-            position: 'belowBar',
-            color: '#10b981',
-            shape: 'arrowUp',
-            text: `BUY @ ${fmt(bar.close)}`,
-          });
-          // Cek hasil Win/Loss sederhana ke bar berikutnya
-          const risk = Math.max(bar.close - gTop * 0.996, bar.close * 0.003);
-          const tp = bar.close + risk * 1.5;
-          const sl = bar.close - risk;
+          const entry = bar.close;
+          const risk = Math.max(entry - gTop * 0.996, entry * 0.003);
+          const tp1 = entry + risk * 1.0;
+          const tp2 = entry + risk * 2.0;
+          const sl = entry - risk;
+
+          signals.push({ side: 'BUY', time: bar.time, high: bar.high, low: bar.low, entry, tp1, tp2, sl });
+          markers.push({ time: bar.time, position: 'belowBar', color: '#10b981', shape: 'arrowUp', text: '' });
+          lastSigIdx = i;
+
           for (let j = i + 1; j < candles.length; j++) {
-            if (candles[j].high >= tp) { bWin++; break; }
+            if (candles[j].high >= tp1) { bWin++; break; }
             if (candles[j].low <= sl) { bLoss++; break; }
           }
-        }
+        } else if (bar.high >= rBot && bar.close < bar.open && prevBar.close >= prevBar.open) {
+          const entry = bar.close;
+          const risk = Math.max(rBot * 1.004 - entry, entry * 0.003);
+          const tp1 = entry - risk * 1.0;
+          const tp2 = entry - risk * 2.0;
+          const sl = entry + risk;
 
-        // Sinyal SELL saat harga menyentuh Blok Merah & candle balik turun (bearish)
-        if (bar.high >= rBot && bar.close < bar.open && prevBar.close >= prevBar.open) {
-          markers.push({
-            time: bar.time,
-            position: 'aboveBar',
-            color: '#ef4444',
-            shape: 'arrowDown',
-            text: `SELL @ ${fmt(bar.close)}`,
-          });
-          const risk = Math.max(rBot * 1.004 - bar.close, bar.close * 0.003);
-          const tp = bar.close - risk * 1.5;
-          const sl = bar.close + risk;
+          signals.push({ side: 'SELL', time: bar.time, high: bar.high, low: bar.low, entry, tp1, tp2, sl });
+          markers.push({ time: bar.time, position: 'aboveBar', color: '#ef4444', shape: 'arrowDown', text: '' });
+          lastSigIdx = i;
+
           for (let j = i + 1; j < candles.length; j++) {
-            if (candles[j].low <= tp) { sWin++; break; }
+            if (candles[j].low <= tp1) { sWin++; break; }
             if (candles[j].high >= sl) { sLoss++; break; }
           }
         }
       }
 
       candleSeries.setMarkers(markers);
+      renderSignalBoxes();
 
       const bTot = bWin + bLoss;
       const sTot = sWin + sLoss;
@@ -348,67 +433,88 @@
     }
 
     async function loadData() {
-      const symbol = symbolSelect.value;
+      let symbol = symbolInput.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (!symbol) symbol = 'BTCUSDT';
+      if (!symbol.endsWith('USDT')) symbol += 'USDT';
+      symbolInput.value = symbol;
+
       const tf = tfSelect.value;
 
       if (ws) { ws.close(); ws = null; }
       wsStatusEl.textContent = '● Memuat histori...';
       wsStatusEl.style.color = '#fbbf24';
 
-      const url = `https://fapi.binance.com/fapi/v1/klines?symbol=${symbol}&interval=${tf}&limit=200`;
-      const res = await fetch(url);
-      const data = await res.json();
-
-      candles = data.map(k => ({
-        time: Math.floor(k[0] / 1000),
-        open: parseFloat(k[1]),
-        high: parseFloat(k[2]),
-        low: parseFloat(k[3]),
-        close: parseFloat(k[4]),
-      }));
-
-      candleSeries.setData(candles);
-      computeAndRenderZones();
-      chart.timeScale().fitContent();
-
-      // Koneksi WebSocket Real-Time Binance Futures
-      ws = new WebSocket(`wss://fstream.binance.com/ws/${symbol.toLowerCase()}@kline_${tf}`);
-      ws.onopen = () => {
-        wsStatusEl.textContent = `● LIVE ${symbol}`;
-        wsStatusEl.style.color = '#34d399';
-      };
-      ws.onmessage = (evt) => {
-        const msg = JSON.parse(evt.data);
-        if (!msg.k) return;
-        const k = msg.k;
-        const bar = {
-          time: Math.floor(k.t / 1000),
-          open: parseFloat(k.o),
-          high: parseFloat(k.h),
-          low: parseFloat(k.l),
-          close: parseFloat(k.c),
-        };
-        const last = candles[candles.length - 1];
-        if (last && last.time === bar.time) {
-          candles[candles.length - 1] = bar;
-        } else {
-          candles.push(bar);
-          if (candles.length > 220) candles.shift();
+      try {
+        const url = `https://fapi.binance.com/fapi/v1/klines?symbol=${symbol}&interval=${tf}&limit=200`;
+        const res = await fetch(url);
+        const data = await res.json();
+        if (!Array.isArray(data) || data.length === 0) {
+          wsStatusEl.textContent = `● ${symbol} tidak ada`;
+          wsStatusEl.style.color = '#ef4444';
+          return;
         }
-        candleSeries.update(bar);
+
+        candles = data.map(k => ({
+          time: Math.floor(k[0] / 1000),
+          open: parseFloat(k[1]),
+          high: parseFloat(k[2]),
+          low: parseFloat(k[3]),
+          close: parseFloat(k[4]),
+        }));
+
+        candleSeries.setData(candles);
         computeAndRenderZones();
-      };
-      ws.onerror = () => {
-        wsStatusEl.textContent = '● Terputus';
+        chart.timeScale().fitContent();
+        setTimeout(renderSignalBoxes, 80);
+
+        ws = new WebSocket(`wss://fstream.binance.com/ws/${symbol.toLowerCase()}@kline_${tf}`);
+        ws.onopen = () => {
+          wsStatusEl.textContent = `● LIVE ${symbol}`;
+          wsStatusEl.style.color = '#34d399';
+        };
+        ws.onmessage = (evt) => {
+          const msg = JSON.parse(evt.data);
+          if (!msg.k) return;
+          const k = msg.k;
+          const bar = {
+            time: Math.floor(k.t / 1000),
+            open: parseFloat(k.o),
+            high: parseFloat(k.h),
+            low: parseFloat(k.l),
+            close: parseFloat(k.c),
+          };
+          const last = candles[candles.length - 1];
+          if (last && last.time === bar.time) {
+            candles[candles.length - 1] = bar;
+          } else {
+            candles.push(bar);
+            if (candles.length > 220) candles.shift();
+          }
+          candleSeries.update(bar);
+          computeAndRenderZones();
+        };
+        ws.onerror = () => {
+          wsStatusEl.textContent = '● Terputus';
+          wsStatusEl.style.color = '#ef4444';
+        };
+      } catch (e) {
+        wsStatusEl.textContent = '● Gagal memuat';
         wsStatusEl.style.color = '#ef4444';
-      };
+      }
     }
 
-    symbolSelect.addEventListener('change', loadData);
+    // Ikut geser kotak label TP1/TP2/SL saat chart di-scroll atau di-zoom
+    chart.timeScale().subscribeVisibleTimeRangeChange(() => renderSignalBoxes());
+    symbolInput.addEventListener('change', loadData);
+    symbolInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') loadData(); });
     tfSelect.addEventListener('change', loadData);
     reloadBtn.addEventListener('click', loadData);
-    window.addEventListener('resize', () => chart.resize(chartEl.clientWidth, chartEl.clientHeight));
+    window.addEventListener('resize', () => {
+      chart.resize(chartEl.clientWidth, chartEl.clientHeight);
+      renderSignalBoxes();
+    });
 
+    loadAllSymbols();
     loadData();
   </script>
 </body>
